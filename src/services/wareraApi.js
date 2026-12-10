@@ -31,6 +31,40 @@ export const FALLBACK_PRICES = {
   woodenCase: 6.51
 };
 
+// Rate limit. The API allows 500 calls a minute with a key. Every call takes a
+// slot in one queue: one request per 150 ms is 400 a minute, which leaves room
+// for other tools on the same key. A 429 holds the queue, then retries.
+const MIN_GAP_MS = 150;
+let nextSlotAt = 0;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function request(path, query, token) {
+  const base = typeof window === 'undefined' ? 'https://api2.warera.io/trpc' : '/api/warera';
+  const url = `${base}/${path}${query}`;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const now = Date.now();
+    const wait = Math.max(0, nextSlotAt - now);
+    nextSlotAt = Math.max(now, nextSlotAt) + MIN_GAP_MS;
+    if (wait > 0) await sleep(wait);
+    const res = await fetch(url, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { Accept: 'application/json', 'x-api-key': token }
+    });
+    if (res.status === 429) {
+      nextSlotAt = Date.now() + 2000 * attempt;
+      await sleep(2000 * attempt);
+      continue;
+    }
+    if (!res.ok) throw new Error(`API returned status ${res.status}`);
+    return res.json();
+  }
+  throw new Error('API is rate limited');
+}
+
 // NOTE: workOffer endpoints were removed in v0.27+. Wages are now calculated from
 // employee stats: (baseProduction + trainedProduction) / 4 * marketValue * wageExpectation
 
@@ -51,72 +85,12 @@ export class WarEraService {
     return this.token;
   }
 
-  async callTrpc(endpoint, queryObj = {}) {
-    const inputEncoded = encodeURIComponent(JSON.stringify(queryObj));
-    const isBrowser = typeof window !== 'undefined';
-    const requestUrl = isBrowser ? `/api/warera/${endpoint}?input=${inputEncoded}` : `https://api2.warera.io/trpc/${endpoint}?input=${inputEncoded}`;
-
-    try {
-      const res = await fetch(requestUrl, {
-        method: 'GET',
-        cache: 'no-store',
-        headers: {
-          'Accept': 'application/json',
-          'x-api-key': this.token,
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache'
-        }
-      });
-
-      if (!res.ok) {
-        if (res.status === 429) {
-          // Rate-limited: wait briefly and retry once
-          await new Promise(r => setTimeout(r, 600));
-          const retryRes = await fetch(requestUrl, {
-            method: 'GET',
-            cache: 'no-store',
-            headers: {
-              'Accept': 'application/json',
-              'x-api-key': this.token,
-              'Cache-Control': 'no-cache, no-store, must-revalidate',
-              'Pragma': 'no-cache'
-            }
-          });
-          if (retryRes.ok) {
-            const retryData = await retryRes.json();
-            return retryData.result?.data;
-          }
-        }
-        throw new Error(`API returned status ${res.status}`);
-      }
-
-      const data = await res.json();
-      if (data.error) {
-        throw new Error(data.error.message || 'Unknown RPC error');
-      }
-
-      return data.result?.data;
-    } catch (err) {
-      console.warn(`[WarEraService] Error calling ${endpoint}:`, err.message);
-      // Fallback direct request in case proxy is unavailable
-      try {
-        const directUrl = `https://api2.warera.io/trpc/${endpoint}?input=${inputEncoded}`;
-        const directRes = await fetch(directUrl, {
-          method: 'GET',
-          headers: {
-            'Accept': 'application/json',
-            'x-api-key': this.token
-          }
-        });
-        if (directRes.ok) {
-          const directData = await directRes.json();
-          return directData.result?.data;
-        }
-      } catch (fallbackErr) {
-        // Direct request also failed (expected if CORS blocks direct browser fetch)
-      }
-      throw err;
-    }
+  async callTrpc(endpoint, queryObj = {}, options = {}) {
+    // Some v0.28+ procedures (gameStat.*) take void input and reject an input object.
+    const query = options.noInput ? '' : `?input=${encodeURIComponent(JSON.stringify(queryObj))}`;
+    const payload = await request(endpoint, query, this.token);
+    if (payload?.error) throw new Error(payload.error.message || 'Unknown RPC error');
+    return payload?.result?.data;
   }
 
   async getPrices() {
@@ -334,6 +308,59 @@ export class WarEraService {
       return Array.isArray(data) ? data : (data?.userIds || []);
     } catch (e) {
       return [];
+    }
+  }
+
+  /**
+   * One page of the current citizens of a country (v0.28+).
+   * Returns { items: [{ _id, createdAt }], nextCursor }.
+   */
+  async getUsersByCountryPage({ countryId, limit = 100, cursor } = {}) {
+    if (!countryId) return { items: [], nextCursor: undefined };
+    const input = { countryId, limit };
+    if (cursor) input.cursor = cursor;
+    try {
+      const data = await this.callTrpc('user.getUsersByCountry', input);
+      return {
+        items: Array.isArray(data?.items) ? data.items : [],
+        nextCursor: data?.nextCursor || undefined
+      };
+    } catch (e) {
+      console.warn('Failed to fetch citizens:', e.message);
+      return { items: [], nextCursor: undefined };
+    }
+  }
+
+  /**
+   * The game's own money value of one production point, per item (v0.28+).
+   * This is the live metric behind the in-game profit estimate.
+   */
+  /**
+   * Batch several tRPC procedures into one HTTP request.
+   * tRPC counts a batch as one request against the rate limit, which keeps the
+   * country scan well under the live API quota.
+   * Returns one { data, error } row per entry, in the same order.
+   */
+  async callTrpcBatch(entries = []) {
+    if (!Array.isArray(entries) || entries.length === 0) return [];
+    const paths = entries.map((e) => e.endpoint).join(',');
+    const inputObj = {};
+    entries.forEach((e, i) => {
+      inputObj[i] = e.input ?? {};
+    });
+    const query = `?batch=1&input=${encodeURIComponent(JSON.stringify(inputObj))}`;
+    const payload = await request(paths, query, this.token);
+    if (!Array.isArray(payload)) throw new Error('API batch returned an unexpected body');
+    return payload.map((row) => (row?.error ? { error: row.error } : { data: row?.result?.data }));
+  }
+
+  async getPpMoneyValues() {
+    try {
+      const data = await this.callTrpc('gameStat.getPpMoneyValueByItem', {}, { noInput: true });
+      return data && typeof data === 'object' ? data : {};
+    } catch (e) {
+      console.warn('Failed to fetch PP money values:', e.message);
+      return {};
     }
   }
 

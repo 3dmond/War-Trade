@@ -172,7 +172,10 @@ export default function StockExchangeListing({
 }) {
   const [activeBreakdownMetric, setActiveBreakdownMetric] = useState(null); // 'valuation' | 'revenue' | 'rawCosts' | 'salaries' | 'profit' | 'production' | 'pp' | 'staff' | null
   const [isLandscapeMode, setIsLandscapeMode] = useState(false);
-  const filteredCompanies = companies;
+  // Disabled companies always sit below the live ones.
+  const filteredCompanies = useMemo(() => (
+    [...companies].sort((a, b) => Number(isCompanyDisabled(a)) - Number(isCompanyDisabled(b)))
+  ), [companies]);
 
   // Aggregate Market Stats (Figures only, no symbols, zero double-counting)
   const marketOverview = useMemo(() => {

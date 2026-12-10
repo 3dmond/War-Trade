@@ -2,10 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Header from './components/Header';
 import WarEraTerminal from './components/WarEraTerminal';
 import CompanyPortfolio from './components/CompanyPortfolio';
+import RankPage from './components/RankPage';
 import ProfileSyncModal from './components/ProfileSyncModal';
 import LandingPage from './components/LandingPage';
 import { api, FALLBACK_PRICES } from './services/wareraApi';
+import { isRankScanning } from './services/rankStore';
 import { RECIPES } from './data/gameData';
+
+const DOSSIER_REFRESH_MS = 30 * 1000;
 
 export default function App() {
   const [apiToken, setApiToken] = useState(() => api.getToken());
@@ -114,13 +118,21 @@ export default function App() {
     }
   };
 
-  // Continuous background polling of user dossier (companies, live in-storage accumulation, real workers)
+  // Background polling of the user dossier (companies, stored output, workers).
+  // One refresh costs many calls, so it runs every 30 seconds and skips a tick
+  // while a country scan runs. The scan then gets the whole API budget.
   useEffect(() => {
+    if (activeTab === 'ranks') return undefined;
     const targetUserId = dossier?.user?._id || dossier?.user?.id || dossier?.user?.username;
-    if (!targetUserId) return;
+    if (!targetUserId) return undefined;
 
     let isCancelled = false;
+    let inFlight = false;
     const refreshDossier = async () => {
+      // One refresh costs many calls and can take longer than the interval, so
+      // never overlap two of them. Skip the tick while a country scan runs.
+      if (inFlight || isRankScanning()) return;
+      inFlight = true;
       try {
         const freshDossier = await api.resolveUserFull(targetUserId);
         if (!isCancelled && freshDossier?.user) {
@@ -131,17 +143,18 @@ export default function App() {
         }
       } catch (err) {
         console.warn('Background dossier refresh:', err.message);
+      } finally {
+        inFlight = false;
       }
     };
 
-    // Run immediately on page load/mount, then continuously sync every 12 seconds
     refreshDossier();
-    const interval = setInterval(refreshDossier, 12000);
+    const interval = setInterval(refreshDossier, DOSSIER_REFRESH_MS);
     return () => {
       isCancelled = true;
       clearInterval(interval);
     };
-  }, [dossier?.user?._id, dossier?.user?.username]);
+  }, [dossier?.user?._id, dossier?.user?.username, activeTab]);
 
   const handleDisconnect = () => {
     setDossier(null);
@@ -198,6 +211,12 @@ export default function App() {
               onUpdateDossier={handleSyncUser}
               onNavigateToTerminal={handleNavigateToTerminal}
             />
+          </div>
+        )}
+
+        {activeTab === 'ranks' && (
+          <div className="flex-1 w-full overflow-hidden flex flex-col">
+            <RankPage currentUser={user} />
           </div>
         )}
       </main>

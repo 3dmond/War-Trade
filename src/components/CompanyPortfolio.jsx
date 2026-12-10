@@ -38,6 +38,7 @@ import { calculatePortfolioOverview, mapCompanyFromDossier, isCompanyDisabled, g
 import { getTraitInfo } from '../data/employeeTraits';
 import ItemIcon from './ItemIcon';
 import StockExchangeListing from './StockExchangeListing';
+import PortfolioCompare from './PortfolioCompare';
 import EmployeeFifaCard, { EmployeeFifaCardMini, EmployeeProductionBreakdown } from './EmployeeFifaCard';
 import WorkforceFifaCarousel from './WorkforceFifaCarousel';
 import { getCompanyTheme } from '../data/companyThemes';
@@ -539,6 +540,8 @@ export default function CompanyPortfolio({
 
   // Portfolio View Mode: 'listing' (Stock Exchange homepage) | 'details' (Company deep-dive)
   const [viewMode, setViewMode] = useState('listing');
+  // Portfolio section: 'companies' (the portfolio itself) | 'compare' (citizen comparison)
+  const [section, setSection] = useState('companies');
 
   // Always scroll to top of page when opening or switching company details
   useEffect(() => {
@@ -831,7 +834,7 @@ export default function CompanyPortfolio({
       const effectiveEnginePph = comp.effectiveEnginePph || ((comp.engineTier?.ppPerHour || comp.engineLevel || 1) * (comp.bonusMultiplier || 1));
       
       // AI Workforce effective speed (including Worker bonuses: Tool, Traits, Happiness, Specialization, Mgmt)
-      const workersProducedDailyPp = comp.companyProducedDailyPp || comp.workersProducedDailyPp || 0;
+      const workersProducedDailyPp = comp.workersProducedDailyPp || 0;
       const workersHourlyPp = comp.totalWorkersHourlyPp || (workersProducedDailyPp / 24);
 
       // Total combined continuous production speed
@@ -887,24 +890,33 @@ export default function CompanyPortfolio({
       const growth24hPct = (growth24hCoins / baselineValuation) * 100;
 
       // Upgrades
-      const maxEngineLevel = 5;
+      const maxEngineLevel = ENGINE_UPGRADE_TIERS[ENGINE_UPGRADE_TIERS.length - 1].level;
       const nextEngineTier = (comp.engineLevel < maxEngineLevel) 
         ? (ENGINE_UPGRADE_TIERS.find(t => t.level === comp.engineLevel + 1) || null)
         : null;
       let engineUpgradeSteel = 0;
       let engineUpgradeCoins = 0;
       let engineExtraProfitDaily = 0;
+      let engineExtraPph = 0;
+      let engineExtraDailyPp = 0;
       let enginePaybackDays = 999;
 
       if (nextEngineTier && comp.engineTier) {
         engineUpgradeSteel = nextEngineTier.steel - comp.engineTier.steel;
         engineUpgradeCoins = engineUpgradeSteel * steelPrice;
-        const extraDailyUnits = recipe.pp > 0 ? ((24 * comp.bonusMultiplier) / recipe.pp) : 0;
+        // Each engine level adds hardware PP/h. The company bonuses then lift it.
+        // Management and other multipliers also lift the new hardware PP/h.
+        const engineEffFactor = comp.engineTier.ppPerHour > 0
+          ? (comp.effectiveEnginePph || comp.engineTier.ppPerHour) / comp.engineTier.ppPerHour
+          : 1;
+        engineExtraPph = Math.max(0, (nextEngineTier.ppPerHour || 0) - (comp.engineTier.ppPerHour || 0)) * engineEffFactor;
+        engineExtraDailyPp = engineExtraPph * 24;
+        const extraDailyUnits = recipe.pp > 0 ? (engineExtraDailyPp / recipe.pp) : 0;
         engineExtraProfitDaily = extraDailyUnits * comp.baseNetProfitPerUnit;
         enginePaybackDays = engineExtraProfitDaily > 0 ? (engineUpgradeCoins / engineExtraProfitDaily) : 999;
       }
 
-      const maxStorageLevel = 5;
+      const maxStorageLevel = STORAGE_UPGRADE_TIERS[STORAGE_UPGRADE_TIERS.length - 1].level;
       const nextStorageTier = (comp.storageLevel < maxStorageLevel)
         ? (STORAGE_UPGRADE_TIERS.find(t => t.level === comp.storageLevel + 1) || null)
         : null;
@@ -993,6 +1005,8 @@ export default function CompanyPortfolio({
         engineUpgradeSteel,
         engineUpgradeCoins,
         engineExtraProfitDaily,
+        engineExtraPph,
+        engineExtraDailyPp,
         enginePaybackDays,
         nextStorageTier,
         storageUpgradeSteel,
@@ -1199,7 +1213,32 @@ export default function CompanyPortfolio({
 
   return (
     <div ref={topRef} className={`flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 select-none ${viewMode === 'details' ? 'py-2.5 sm:py-3 space-y-3' : 'py-6 space-y-8'}`}>
-      {viewMode === 'listing' ? (
+      {(viewMode === 'listing' || section === 'compare') && (
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+          <button
+            type="button"
+            onClick={() => setSection('companies')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              section === 'companies' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            My companies
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection('compare')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              section === 'compare' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Compare citizens
+          </button>
+        </div>
+      )}
+
+      {section === 'compare' ? (
+        <PortfolioCompare currentUser={user} />
+      ) : viewMode === 'listing' ? (
         <StockExchangeListing
           companies={analyzedCompanies}
           user={user}
@@ -1302,7 +1341,7 @@ export default function CompanyPortfolio({
 
               {/* Asset Valuation Breakdown Structure */}
               <div className="space-y-1.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between pb-1 font-sans border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-1 pb-1 font-sans border-b border-slate-100">
                   <span className="text-[10px] font-bold text-slate-800 uppercase tracking-wide">
                     Asset Valuation Breakdown
                   </span>
@@ -1312,19 +1351,19 @@ export default function CompanyPortfolio({
                 </div>
 
                 <div className="space-y-1 text-slate-600">
-                  <div className="flex justify-between items-center py-0.5">
+                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                     <span>Building Structure ({activeCompany.concreteInvested} Concrete):</span>
                     <strong className="text-slate-900 font-bold">{activeCompany.concreteInvestedVal.toFixed(0)}</strong>
                   </div>
-                  <div className="flex justify-between items-center py-0.5">
+                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                     <span>Engine Lv.{activeCompany.engineLevel} Hardware:</span>
                     <strong className="text-slate-900 font-bold">{activeCompany.steelInEngine.toFixed(0)}</strong>
                   </div>
-                  <div className="flex justify-between items-center py-0.5">
+                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                     <span>Storage Lv.{activeCompany.storageLevel} Hardware:</span>
                     <strong className="text-slate-900 font-bold">{activeCompany.steelInStorage.toFixed(0)}</strong>
                   </div>
-                  <div className="flex justify-between items-center py-0.5">
+                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                     <span>Ready Yield in Storage ({activeCompany.uncollectedUnits.toFixed(1)} units):</span>
                     <strong className="text-amber-700 font-bold">{activeCompany.uncollectedValueCoins.toFixed(0)}</strong>
                   </div>
@@ -1334,10 +1373,10 @@ export default function CompanyPortfolio({
                       {activeCompany.totalCalculatedWorth.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center py-0.5">
-                    <span>Hourly Growth:</span>
+                  <div className="flex flex-wrap justify-between items-center gap-2 py-0.5">
+                    <span>Growth (24h average):</span>
                     <span className={`font-black ${activeCompany.growth24hCoins > 0 ? 'text-emerald-500' : activeCompany.growth24hCoins < 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                      {activeCompany.growth24hCoins >= 0 ? '+' : ''}{(activeCompany.growth24hCoins / 24).toFixed(2)} ({(activeCompany.growth24hPct / 24).toFixed(2)}%) past 1h
+                      {activeCompany.growth24hCoins >= 0 ? '+' : ''}{(activeCompany.growth24hCoins / 24).toFixed(2)} BTC/h ({(activeCompany.growth24hPct / 24).toFixed(2)}%/h)
                     </span>
                   </div>
                   <div className="flex justify-between items-center pt-1 border-t border-slate-100">
@@ -1401,7 +1440,7 @@ export default function CompanyPortfolio({
               <div className="absolute top-0 inset-x-0 h-1" style={{ backgroundColor: activeTheme.accentColor }} />
               
               {activeCompany.manager ? (
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center space-x-2.5 min-w-0">
                     {/* Avatar */}
                     <div className="w-8 h-8 rounded-lg overflow-hidden border border-amber-400/50 relative shrink-0 bg-slate-900 shadow-inner">
@@ -1486,7 +1525,7 @@ export default function CompanyPortfolio({
               {/* TIME UNTIL FULL BANNER */}
               <div className={`p-3.5 sm:p-4 rounded-xl border ${storageFillTheme.bannerBg} space-y-2`}>
                 {/* Header & Status */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold block">
                     Time until storage is full (Engine + Staff):
                   </span>
@@ -1535,7 +1574,7 @@ export default function CompanyPortfolio({
 
               {/* PRODUCTION SPEED BREAKDOWN STRUCTURE (CLEAN, BORDERLESS ROWS, NO EMOJIS, EXACT ASSET VALUATION STYLE) */}
               <div className="space-y-1.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between pb-1 font-sans border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-1 pb-1 font-sans border-b border-slate-100">
                   <span className="text-[10px] font-bold text-slate-800 uppercase tracking-wide">
                     Production Speed Breakdown
                   </span>
@@ -1552,24 +1591,24 @@ export default function CompanyPortfolio({
                       +{(activeCompany.effectiveEnginePph || 0).toFixed(2)} PP/h
                     </strong>
                   </div>
-                  <div className="flex justify-between items-center py-0.5 pl-2 text-slate-600">
+                  <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 py-0.5 pl-2 text-slate-600">
                     <span>Base Hardware:</span>
                     <strong className="font-mono text-slate-800">{(activeCompany.engineTier?.ppPerHour || 1).toFixed(2)} PP/h</strong>
                   </div>
                   {(activeCompany.ownerMgmtBonusPct || 0) > 0 && (
-                    <div className="flex justify-between items-center py-0.5 pl-2 text-slate-600">
+                    <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 py-0.5 pl-2 text-slate-600">
                       <span>Owner Management:</span>
                       <strong className="font-mono text-emerald-600">+{activeCompany.ownerMgmtBonusPct}%</strong>
                     </div>
                   )}
                   {(activeCompany.managerBonusPct || 0) > 0 && (
-                    <div className="flex justify-between items-center py-0.5 pl-2 text-slate-600">
+                    <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 py-0.5 pl-2 text-slate-600">
                       <span>Facility Manager:</span>
                       <strong className="font-mono text-emerald-600">+{activeCompany.managerBonusPct}%</strong>
                     </div>
                   )}
                   {(activeCompany.regionalBonusPct || 0) > 0 && (
-                    <div className="flex justify-between items-center py-0.5 pl-2 text-slate-600">
+                    <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 py-0.5 pl-2 text-slate-600">
                       <span>Regional Modifier:</span>
                       <strong className="font-mono text-emerald-600">+{activeCompany.regionalBonusPct}%</strong>
                     </div>
@@ -1640,7 +1679,7 @@ export default function CompanyPortfolio({
                             {isExpanded && (
                               <div className="space-y-1 pl-4 pr-1 py-1 text-slate-600 text-[10px] bg-slate-50/70 border-l-2 border-amber-300 rounded-r-lg my-0.5 animate-in fade-in duration-150 font-mono">
                                 {/* Base: PROD (PP/h) */}
-                                <div className="flex justify-between items-center py-0.5">
+                                <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                   <span>Base:</span>
                                   <strong className="text-slate-800">
                                     {b.baseProdStat} PROD ({b.baseHourlyPp.toFixed(2)} PP/h)
@@ -1649,7 +1688,7 @@ export default function CompanyPortfolio({
 
                                 {/* Modifiers (Tool, Traits, Morale, Specialization, Mgmt, Manager, Regional) */}
                                 {b.toolBonus !== 0 && (
-                                  <div className="flex justify-between items-center py-0.5">
+                                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Tool ({b.toolName || w.toolItem?.code || 'Equipped'}):</span>
                                     <strong className={b.toolBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.toolBonus > 0 ? `+${b.toolBonus}%` : `${b.toolBonus}%`}
@@ -1658,7 +1697,7 @@ export default function CompanyPortfolio({
                                 )}
 
                                 {b.traitBonus !== 0 && (
-                                  <div className="flex justify-between items-center py-0.5">
+                                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Traits:</span>
                                     <strong className={b.traitBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.traitBonus > 0 ? `+${b.traitBonus}%` : `${b.traitBonus}%`}
@@ -1667,7 +1706,7 @@ export default function CompanyPortfolio({
                                 )}
 
                                 {b.hapBonus !== 0 && (
-                                  <div className="flex justify-between items-center py-0.5">
+                                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Morale ({typeof w.happiness === 'number' ? w.happiness : 50}%):</span>
                                     <strong className={b.hapBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.hapBonus > 0 ? `+${b.hapBonus}%` : `${b.hapBonus}%`}
@@ -1676,7 +1715,7 @@ export default function CompanyPortfolio({
                                 )}
 
                                 {b.specBonus !== 0 && (
-                                  <div className="flex justify-between items-center py-0.5">
+                                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Specialization:</span>
                                     <strong className={b.specBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.specBonus > 0 ? `+${b.specBonus}%` : `${b.specBonus}%`}
@@ -1685,7 +1724,7 @@ export default function CompanyPortfolio({
                                 )}
 
                                 {b.mgmtBonus !== 0 && (
-                                  <div className="flex justify-between items-center py-0.5">
+                                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Owner Management:</span>
                                     <strong className={b.mgmtBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.mgmtBonus > 0 ? `+${b.mgmtBonus}%` : `${b.mgmtBonus}%`}
@@ -1694,7 +1733,7 @@ export default function CompanyPortfolio({
                                 )}
 
                                 {b.managerBonus !== 0 && (
-                                  <div className="flex justify-between items-center py-0.5">
+                                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Facility Manager:</span>
                                     <strong className={b.managerBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.managerBonus > 0 ? `+${b.managerBonus}%` : `${b.managerBonus}%`}
@@ -1703,7 +1742,7 @@ export default function CompanyPortfolio({
                                 )}
 
                                 {b.regionalBonus !== 0 && (
-                                  <div className="flex justify-between items-center py-0.5">
+                                  <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Regional Modifier:</span>
                                     <strong className={b.regionalBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.regionalBonus > 0 ? `+${b.regionalBonus}%` : `${b.regionalBonus}%`}
@@ -1748,19 +1787,19 @@ export default function CompanyPortfolio({
                         <span>Active Facility Modifiers:</span>
                       </div>
                       {activeCompany.hasDepositBonus && (activeCompany.depositBonusPct || 0) > 0 && (
-                        <div className="flex justify-between items-center py-0.5 pl-2">
+                        <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 py-0.5 pl-2">
                           <span>Rich Natural Deposit:</span>
                           <strong className="font-mono text-emerald-600">+{activeCompany.depositBonusPct}%</strong>
                         </div>
                       )}
                       {(activeCompany.countryBonusPct || activeCompany.strategicBonus || 0) > 0 && (
-                        <div className="flex justify-between items-center py-0.5 pl-2">
+                        <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 py-0.5 pl-2">
                           <span>Strategic Core Region:</span>
                           <strong className="font-mono text-emerald-600">+{activeCompany.countryBonusPct || activeCompany.strategicBonus}%</strong>
                         </div>
                       )}
                       {(activeCompany.ethicBonusPct || 0) > 0 && (
-                        <div className="flex justify-between items-center py-0.5 pl-2">
+                        <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 py-0.5 pl-2">
                           <span>Ethic Affinity:</span>
                           <strong className="font-mono text-emerald-600">+{activeCompany.ethicBonusPct}%</strong>
                         </div>
@@ -1769,9 +1808,9 @@ export default function CompanyPortfolio({
                   )}
 
                   {/* Fill Math Reconciliation */}
-                  <div className="flex justify-between items-center pt-1.5 border-t border-slate-100 text-slate-600">
+                  <div className="flex flex-wrap justify-between items-center gap-2 pt-1.5 border-t border-slate-100 text-slate-600">
                     <span className="font-bold text-slate-800">Storage Fill Math:</span>
-                    <span className="font-mono text-slate-700 text-[10px]">
+                    <span className="font-mono text-slate-700 text-[10px] text-right break-words">
                       {(activeCompany.remainingPpToFull ?? Math.max(0, activeCompany.storageCapacity - activeCompany.currentStoredPp)).toFixed(1)} PP ÷ {(activeCompany.totalCombinedPph || 0).toFixed(2)} PP/h = {
                         activeCompany.isStorageFull || activeCompany.currentFillPct >= 100 
                           ? '0.0h (Full)'
@@ -1792,7 +1831,7 @@ export default function CompanyPortfolio({
                   </div>
                   <div 
                     className={`absolute bottom-0 inset-x-0 bg-gradient-to-t ${storageFillTheme.liquidGradient} transition-all duration-500 flex items-start justify-center pt-2`}
-                    style={{ height: `${Math.max(8, activeCompany.currentFillPct)}%` }}
+                    style={{ height: `${Math.min(100, Math.max(0, activeCompany.currentFillPct))}%` }}
                   >
                     <div className={`w-full h-2.5 ${storageFillTheme.capColor} opacity-90`} />
                   </div>
@@ -1805,7 +1844,7 @@ export default function CompanyPortfolio({
               </div>
 
               {/* Warehouse Ready Yield */}
-              <div className="flex justify-between items-center text-slate-600 bg-slate-50 p-3 rounded-xl font-mono text-xs">
+              <div className="flex flex-wrap justify-between items-center gap-2 text-slate-600 bg-slate-50 p-3 rounded-xl font-mono text-xs">
                 <span>Ready Yield in Storage:</span>
                 <strong className="text-slate-900 font-extrabold">
                   {activeCompany.uncollectedUnits.toFixed(1)} units
@@ -1851,7 +1890,7 @@ export default function CompanyPortfolio({
                     <Users className="w-8 h-8 text-slate-500 stroke-[1.5]" />
                     <span className="text-xs font-bold text-slate-300 block">No Employees Assigned</span>
                     <p className="text-xs text-slate-400 font-sans max-w-[260px] leading-relaxed">
-                      Break Room Lv.{activeCompany.breakRoomLevel ?? 0} supports up to {activeCompany.maxEmployees ?? 0} worker{(activeCompany.maxEmployees ?? 0) === 1 ? '' : 's'}. Automated engine generates {(activeCompany.engineTier?.ppPerHour ? activeCompany.engineTier.ppPerHour * 24 : 24)} PP/day at 0 wage cost.
+                      Break Room Lv.{activeCompany.breakRoomLevel ?? 0} supports up to {activeCompany.maxEmployees ?? 0} worker{(activeCompany.maxEmployees ?? 0) === 1 ? '' : 's'}. Automated engine generates {((activeCompany.effectiveEnginePph || 0) * 24).toFixed(0)} PP/day at 0 wage cost.
                     </p>
                   </div>
                 )}
@@ -1866,8 +1905,8 @@ export default function CompanyPortfolio({
               
               {/* UNIT ECONOMICS BREAKDOWN STRUCTURE */}
               <div className="space-y-3 font-mono text-xs flex-1 flex flex-col justify-around">
-                <div className="flex items-center justify-between pb-1 font-sans">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1 font-sans">
+                  <div className="min-w-0">
                     <span className="text-xs font-black uppercase tracking-wider text-slate-400 block">Unit Economics</span>
                     <h3 className="text-base font-extrabold text-slate-900 font-sans mt-0.5">
                       Production Cost & Margin Analysis
@@ -1879,19 +1918,28 @@ export default function CompanyPortfolio({
                 </div>
 
                 <div className="space-y-2 text-slate-600 flex-1 flex flex-col justify-around">
-                  <div className="flex justify-between items-center p-2.5 rounded-xl bg-slate-50">
+                  <div className="flex justify-between items-center gap-3 p-2.5 rounded-xl bg-slate-50">
                     <span className="font-sans">Market Selling Price:</span>
-                    <strong className="text-slate-900 font-bold">+{activeCompany.spotPrice.toFixed(3)} BTC / unit</strong>
+                    <strong className="text-slate-900 font-bold">{activeCompany.spotPrice.toFixed(3)} BTC / unit</strong>
                   </div>
 
-                  <div className="flex justify-between items-center p-2.5 rounded-xl bg-slate-50">
+                  <div className="flex flex-wrap justify-between items-center gap-3 p-2.5 rounded-xl bg-slate-50">
+                    <span className="font-sans" title="Stable in-game PP rate used for revenue and profit">
+                      Game Rate per Unit:
+                    </span>
+                    <strong className="text-slate-900 font-bold">
+                      {(activeCompany.ratePerPp * (activeCompany.recipe?.pp || 0)).toFixed(3)} BTC / unit
+                    </strong>
+                  </div>
+
+                  <div className="flex flex-wrap justify-between items-center gap-3 p-2.5 rounded-xl bg-slate-50">
                     <span className="font-sans">Hired Labor Wages:</span>
                     <strong className={activeCompany.baseLaborCostPerUnit > 0 ? "text-rose-500 font-bold" : "text-slate-700 font-bold"}>
                       {activeCompany.baseLaborCostPerUnit > 0 ? `-${activeCompany.baseLaborCostPerUnit.toFixed(3)} BTC / unit` : '0.000 BTC / unit'}
                     </strong>
                   </div>
 
-                  <div className="flex justify-between items-center p-2.5 rounded-xl bg-slate-50">
+                  <div className="flex flex-wrap justify-between items-center gap-3 p-2.5 rounded-xl bg-slate-50">
                     <span className="font-sans">Raw Material Inputs:</span>
                     <strong className={activeCompany.baseRawCostPerUnit > 0 ? "text-rose-500 font-bold" : "text-emerald-600 font-bold"}>
                       {activeCompany.isRaw ? (
@@ -1911,14 +1959,14 @@ export default function CompanyPortfolio({
                     </strong>
                   </div>
 
-                  <div className={`flex justify-between items-center p-2.5 rounded-xl ${activeTheme.cardHeaderBg} font-bold`}>
+                  <div className={`flex flex-wrap justify-between items-center gap-2 p-2.5 rounded-xl ${activeTheme.cardHeaderBg} font-bold`}>
                     <span className="font-sans font-extrabold">Net Profit Per Unit:</span>
                     <span className={`font-black text-sm font-mono ${activeTheme.accentText}`}>
                       {activeCompany.baseNetProfitPerUnit >= 0 ? '+' : ''}{activeCompany.baseNetProfitPerUnit.toFixed(3)} BTC / unit
                     </span>
                   </div>
 
-                  <div className="flex justify-between items-center px-2 py-1 text-slate-500 text-[11px]">
+                  <div className="flex flex-wrap justify-between items-center gap-2 px-2 py-1 text-slate-500 text-[11px]">
                     <span className="font-sans">Daily Production Volume:</span>
                     <strong className="text-slate-800 font-mono">
                       {activeCompany.baseUnits.toFixed(1)} units/day (+{activeCompany.baseNetProfit.toFixed(2)} BTC/day net)
@@ -1930,9 +1978,11 @@ export default function CompanyPortfolio({
               {/* HARDWARE UPGRADES */}
               {activeCompany.nextEngineTier && (
                 <div className={`p-3.5 rounded-xl space-y-2 ${activeTheme.cardHeaderBg} border ${activeTheme.cardBorder}`}>
-                  <div className="flex items-center justify-between text-slate-800 font-bold text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-slate-800 font-bold text-xs">
                     <span>Next Automated Engine Level (Lv.{activeCompany.engineLevel + 1})</span>
-                    <span className={`font-mono font-bold ${activeTheme.accentText}`}>+24 PP / day</span>
+                    <span className={`font-mono font-bold ${activeTheme.accentText}`}>
+                      +{(activeCompany.engineExtraPph || 0).toFixed(1)} PP/h · +{(activeCompany.engineExtraDailyPp || 0).toFixed(1)} PP/day
+                    </span>
                   </div>
 
                   {/* Mobile Flow View (Clean, non-wordy analytical 2x2 grid) */}
@@ -1947,8 +1997,10 @@ export default function CompanyPortfolio({
                     <div className="bg-white/80 p-2 rounded-lg border border-slate-200/60 flex flex-col justify-between">
                       <span className="text-[10px] text-slate-500 font-sans font-medium">Speed Boost</span>
                       <strong className="text-amber-700 text-xs font-bold mt-0.5">
-                        +1.0 PP/h
-                        <span className="block text-[10px] font-normal text-slate-500">(+24 PP/day)</span>
+                        +{(activeCompany.engineExtraPph || 0).toFixed(1)} PP/h
+                        <span className="block text-[10px] font-normal text-slate-500">
+                          (+{(activeCompany.engineExtraDailyPp || 0).toFixed(1)} PP/day)
+                        </span>
                       </strong>
                     </div>
                     <div className="bg-white/80 p-2 rounded-lg border border-slate-200/60 flex flex-col justify-between">
@@ -1968,7 +2020,7 @@ export default function CompanyPortfolio({
                   {/* Desktop Narrative Paragraph (Preserved 100% on PC view) */}
                   <div className="hidden sm:block space-y-1">
                     <p className="text-xs text-slate-600 font-sans">
-                      Upgrading costs <strong>{activeCompany.engineUpgradeSteel} Steel</strong> ({activeCompany.engineUpgradeCoins.toFixed(1)} BTC). Gives you +1 PP/hour (+24 PP/day), generating <strong className={activeTheme.accentText}>+{activeCompany.engineExtraProfitDaily.toFixed(1)} BTC/day</strong> extra net profit.
+                      Upgrading costs <strong>{activeCompany.engineUpgradeSteel} Steel</strong> ({activeCompany.engineUpgradeCoins.toFixed(1)} BTC). Gives you +{(activeCompany.engineExtraPph || 0).toFixed(1)} PP/hour (+{(activeCompany.engineExtraDailyPp || 0).toFixed(1)} PP/day), generating <strong className={activeTheme.accentText}>+{activeCompany.engineExtraProfitDaily.toFixed(1)} BTC/day</strong> extra net profit.
                     </p>
                     <div className={`text-[11px] font-mono font-bold pt-0.5 ${activeTheme.accentText}`}>
                       Recoups its upgrade cost in {activeCompany.enginePaybackDays.toFixed(0)} days.

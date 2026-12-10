@@ -25,6 +25,28 @@ War Trade is a TradingView-grade financial terminal and market intelligence engi
 
 ---
 
+## 🔌 Live Game Data & References
+
+The app reads the live WarEra game API and never shows made-up rank data:
+
+- API documentation: https://api2.warera.io/docs/
+- WarEra wiki, company and production: https://warera.wiki/en/company
+- WarEra wiki, production points: https://warera.wiki/en/production-point
+
+### Country Ranks
+
+The **Ranks** tab builds five live top-30 leaderboards for the citizens of a country:
+company production per day, company profit per day, top workers by production,
+top workers by money earned for the owner, and the most profitable company.
+It reads citizens, companies, employees, managers and the game's money-per-PP
+stat, caches results locally, and refreshes them while the page is open.
+
+One country scan serves both the Ranks tab and **Portfolio > Compare citizens**,
+so the two views never compete for the API limit. All calls share one request
+queue that stays under the game limit of 500 calls a minute. Each finished scan
+stores the ranks of the top 100 citizens, workers and companies. Arrows on the
+rank rows show how far each case moved since the scan before.
+
 ## 🚀 Getting Started
 
 ### 1. Install Dependencies

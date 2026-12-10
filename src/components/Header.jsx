@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, ShieldCheck } from 'lucide-react';
+import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, ShieldCheck, Trophy } from 'lucide-react';
 
 export default function Header({ 
   userData, 
@@ -74,7 +74,7 @@ export default function Header({
                   >
                     <span className="flex items-center gap-2.5">
                       <Briefcase className="w-4 h-4" />
-                      <span>Company Portfolio</span>
+                      <span>Portfolio</span>
                     </span>
                     <ChevronRight className="w-3.5 h-3.5 opacity-70" />
                   </button>
@@ -93,6 +93,24 @@ export default function Header({
                     <span className="flex items-center gap-2.5">
                       <LineChart className="w-4 h-4" />
                       <span>Market Terminal</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 opacity-70" />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (setActiveTab) setActiveTab('ranks');
+                      setIsMobileNavOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                      activeTab === 'ranks'
+                        ? 'bg-amber-500 text-white shadow-xs'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Trophy className="w-4 h-4" />
+                      <span>Country Ranks</span>
                     </span>
                     <ChevronRight className="w-3.5 h-3.5 opacity-70" />
                   </button>
@@ -238,6 +256,17 @@ export default function Header({
                 >
                   <Briefcase className="w-3.5 h-3.5" />
                   <span>Portfolio</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('ranks')}
+                  className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                    activeTab === 'ranks'
+                      ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                  }`}
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  <span>Ranks</span>
                 </button>
               </nav>
             )}

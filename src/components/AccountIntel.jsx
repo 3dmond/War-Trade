@@ -71,11 +71,25 @@ export default function AccountIntel({
                 <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/50 text-[11px] font-bold">
                   LEVEL {leveling.level || 1}
                 </span>
-                {leveling.prestigeLevel > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/50 text-[10px] font-bold">
-                    PRESTIGE {leveling.prestigeLevel}
-                  </span>
-                )}
+                {(() => {
+                  const masteryLevel = leveling.masteryLevel || leveling.mastery?.level || 0;
+                  const masteryPoints = leveling.masteryPoints ?? leveling.mastery?.points ?? 0;
+                  if (masteryLevel > 0 || masteryPoints > 0) {
+                    return (
+                      <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/50 text-[10px] font-bold">
+                        MASTERY {masteryLevel || masteryPoints}
+                      </span>
+                    );
+                  }
+                  if (leveling.prestigeLevel > 0) {
+                    return (
+                      <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800/50 text-[10px] font-bold">
+                        PRESTIGE {leveling.prestigeLevel}
+                      </span>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
               <div className="text-[11px] text-slate-400 flex items-center space-x-2 mt-0.5">
                 <span>User ID: <code className="text-slate-300">{user._id}</code></span>

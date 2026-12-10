@@ -76,11 +76,25 @@ export default function ProfileView({ dossier, onOpenSyncModal }) {
                 <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 text-xs font-mono font-semibold">
                   Lv. {leveling.level || 1}
                 </span>
-                {leveling.prestigeLevel > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xs font-mono font-semibold">
-                    Prestige {leveling.prestigeLevel}
-                  </span>
-                )}
+                {(() => {
+                  const masteryLevel = leveling.masteryLevel || leveling.mastery?.level || 0;
+                  const masteryPoints = leveling.masteryPoints ?? leveling.mastery?.points ?? 0;
+                  if (masteryLevel > 0 || masteryPoints > 0) {
+                    return (
+                      <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xs font-mono font-semibold">
+                        Mastery {masteryLevel || masteryPoints}
+                      </span>
+                    );
+                  }
+                  if (leveling.prestigeLevel > 0) {
+                    return (
+                      <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xs font-mono font-semibold">
+                        Prestige {leveling.prestigeLevel}
+                      </span>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
               <div className="text-xs text-zinc-500 font-mono mt-1 flex items-center space-x-2">
                 <span>ID: {user._id}</span>

@@ -733,11 +733,13 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
   const engineProducedDailyPp = effectiveEnginePph * 24;
 
   const companyBaseDailyPp = workersProducedDailyPp;
-  const companyProducedDailyPp = workersProducedDailyPp;
+  // The company produces with engine hardware and with staff. Count both.
+  const companyProducedDailyPp = workersProducedDailyPp + engineProducedDailyPp;
 
   // Base Production in units per day
   const baseUnits = recipe.pp > 0 ? (companyProducedDailyPp / recipe.pp) : 0;
-  const grossRevenue = workersDailyRevenue;
+  const engineDailyRevenue = engineProducedDailyPp * ratePerPp;
+  const grossRevenue = workersDailyRevenue + engineDailyRevenue;
   const dailyLaborExpense = workersDailyWages + managerDailyPay;
   const dailyRawExpenseTotal = 0;
 

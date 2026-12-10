@@ -592,7 +592,10 @@ export default function EmployeeFifaCard({
             )}
 
             {/* Worker Name */}
-            <h3 className="text-sm sm:text-base font-black uppercase tracking-wider text-[#1a1102] drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)] font-sans truncate text-center relative z-10">
+            <h3
+              className="text-[11px] sm:text-base font-black uppercase tracking-wider text-[#1a1102] drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)] font-sans truncate text-center relative z-10"
+              title={worker.name || worker.username || 'AI Employee'}
+            >
               {worker.name || worker.username || 'AI Employee'}
             </h3>
           </div>
