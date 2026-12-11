@@ -338,10 +338,6 @@ export default function PortfolioCompare({ currentUser }) {
             </div>
           )}
 
-          <p className="text-[10px] text-slate-400 px-1">
-            Values come from the game API: production is PP per day, profit uses the game money-per-PP metric minus wages.
-            A crown shows the better side on performance metrics only.
-          </p>
         </>
       )}
     </div>

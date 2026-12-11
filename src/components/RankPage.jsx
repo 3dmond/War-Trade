@@ -400,7 +400,7 @@ export default function RankPage({ currentUser }) {
         <div className="text-[11px] text-slate-500 pb-2">
           {workerBoard
             ? `Workers in citizens\u2019 companies, sorted by ${workerMetric === 'profit' ? 'the money they earn their owner' : 'production'}.`
-            : board.caption} Top 30 only. Arrows show the move since the previous scan; green rows moved up, red rows moved down.
+            : board.caption}
         </div>
       </div>
 
@@ -701,11 +701,6 @@ export default function RankPage({ currentUser }) {
           </div>
         )}
 
-        {rows.length > 0 && workerBoard && (
-          <div className="mt-2 text-[10px] text-slate-400 px-1">
-            Profit per worker uses the game&apos;s live money-per-PP metric and the wage shown by the worker estimate. Filters apply to workers only.
-          </div>
-        )}
 
       </div>
     </div>
