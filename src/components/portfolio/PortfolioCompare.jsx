@@ -81,7 +81,7 @@ function PlayerCard({ dossier, loading, label, onRemove }) {
           </div>
         ) : (
           <>
-            <div className="text-sm font-black text-slate-900 truncate">{user ? playerName(user) : 'No citizen yet'}</div>
+            <div className="text-sm font-black text-slate-900 truncate">{user ? playerName(user) : 'No player yet'}</div>
             <div className="text-[10px] text-slate-500 font-mono truncate">
               {user ? `${country.flag} ${country.name} · Lv. ${user.leveling?.level ?? '?'}` : 'Search a name below'}
             </div>
@@ -92,7 +92,7 @@ function PlayerCard({ dossier, loading, label, onRemove }) {
         <button
           type="button"
           onClick={onRemove}
-          title="Remove this citizen"
+          title="Remove this player"
           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
         >
           <Trash2 className="w-3.5 h-3.5" />
@@ -137,7 +137,7 @@ function PlayerSearch({ label, busy, error, onPick }) {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search any citizen by name…"
+          placeholder="Search any player by name…"
           disabled={busy}
           className="w-full pl-7 pr-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-200 disabled:opacity-60"
         />
@@ -176,7 +176,7 @@ function PlayerSearch({ label, busy, error, onPick }) {
         </div>
       )}
       {!searching && query.trim().length >= 2 && results.length === 0 && (
-        <div className="mt-1.5 text-[10px] text-slate-400">No citizen found. Check the name.</div>
+        <div className="mt-1.5 text-[10px] text-slate-400">No player found. Check the name.</div>
       )}
     </div>
   );
@@ -266,7 +266,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
       })
       .catch((err) => {
         setExtras((prev) => prev.map((slot) => (
-          slot.key === key ? { ...slot, loading: false, error: err.message || 'Could not load this citizen.' } : slot
+          slot.key === key ? { ...slot, loading: false, error: err.message || 'Could not load this player.' } : slot
         )));
       });
   }
@@ -292,30 +292,6 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
 
   return (
     <div className="space-y-3">
-      <div className="bg-white border border-slate-200/80 rounded-2xl px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-700 to-slate-900 text-white flex items-center justify-center">
-            <ArrowRightLeft className="w-4 h-4" />
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-black text-slate-900">Compare citizens</div>
-            <div className="text-[10px] text-slate-500 font-mono">Any country · skills, build, wealth and portfolio</div>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={refreshAll}
-          disabled={refreshing}
-          className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 hover:border-amber-400 hover:text-amber-700 disabled:opacity-60"
-        >
-          {refreshing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRightLeft className="w-3.5 h-3.5" />}
-          Refresh
-        </button>
-        <div className="text-[11px] font-mono text-slate-500">
-          {summaries.filter(Boolean).length} of {columns} loaded
-        </div>
-      </div>
-
       <div className={`grid gap-3 ${columns === 3 ? 'md:grid-cols-3' : 'sm:grid-cols-2'}`}>
         <PlayerCard dossier={selfDossier} label="You" />
         {extras.map((slot, index) => (
@@ -324,12 +300,12 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
               <PlayerCard
                 dossier={slot.dossier}
                 loading={slot.loading}
-                label={`Citizen ${index + 2}`}
+                label={`Player ${index + 2}`}
                 onRemove={slot.loading ? null : () => clear(slot.key)}
               />
             ) : (
               <PlayerSearch
-                label={`Citizen ${index + 2}`}
+                label={`Player ${index + 2}`}
                 busy={slot.loading}
                 error={slot.error}
                 onPick={(userId) => pick(slot.key, userId)}
@@ -345,12 +321,12 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
           onClick={addSlot}
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-slate-300 text-[11px] font-bold text-slate-500 hover:border-amber-400 hover:text-amber-700"
         >
-          <Plus className="w-3.5 h-3.5" /> Add a third citizen
+          <Plus className="w-3.5 h-3.5" /> Add a third player
         </button>
       )}
 
       {summaries.filter(Boolean).length === 0 ? (
-        <p className="text-xs text-slate-500">Connect a player, then search two more citizens to compare.</p>
+        <p className="text-xs text-slate-500">Connect a player, then search two more players to compare.</p>
       ) : (
         <div className="border border-slate-200 rounded-xl overflow-hidden bg-white overflow-x-auto">
           <table className="w-full text-xs min-w-[560px]">
@@ -359,7 +335,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                 <th className="text-left px-3 py-2">Metric</th>
                 {dossiers.map((dossier, index) => (
                   <th key={index} className="text-right px-3 py-2 whitespace-nowrap">
-                    {dossier?.user ? playerName(dossier.user) : `Citizen ${index + 1}`}
+                    {dossier?.user ? playerName(dossier.user) : `Player ${index + 1}`}
                   </th>
                 ))}
               </tr>
