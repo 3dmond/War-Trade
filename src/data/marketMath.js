@@ -656,6 +656,52 @@ export function getItemValuePerPp(itemCode) {
   return BASELINE_PP_RATES[normCode] || BASELINE_PP_RATES[itemCode] || 0.09566;
 }
 
+/**
+ * Total production points needed for one unit of an item, raw materials included.
+ * This is the game's own recursive weight (game client: C(code)).
+ * Oil: 1 PP + 1 petroleum (1 PP) = 2.
+ */
+export function getItemTotalPp(itemCode) {
+  const recipe = RECIPES.find(r => r.id === itemCode);
+  if (!recipe || !recipe.pp) return 0;
+  const inputs = Array.isArray(recipe.inputs) ? recipe.inputs : [];
+  let total = recipe.pp;
+  for (const input of inputs) {
+    total += (input.qty || 0) * getItemTotalPp(input.id);
+  }
+  return total;
+}
+
+/**
+ * The game's own money value of one PP for an item, rebuilt exactly like the game client
+ * (gameStat.getPpMoneyValueByItem, then the client's netting for processed goods):
+ *
+ *   raw      : value = ppMoney[item]
+ *   processed: value = (ppMoney[item] * totalPp[item] - sum(qty * ppMoney[raw] * totalPp[raw])) / pp[item]
+ *
+ * This is the rate in the in-game "Estimated profit" card (e.g. oil 0.0779, petroleum 0.0925).
+ */
+export function getGamePpValue(itemCode, ppMoney = {}) {
+  const map = ppMoney || {};
+  const fallback = getItemValuePerPp(itemCode);
+  const raw = map[itemCode];
+  const value = typeof raw === 'number' && raw > 0 ? raw : fallback;
+
+  const recipe = RECIPES.find(r => r.id === itemCode);
+  if (!recipe || !recipe.pp) return value;
+  const inputs = Array.isArray(recipe.inputs) ? recipe.inputs : [];
+  if (inputs.length === 0) return value;
+
+  let rawCost = 0;
+  for (const input of inputs) {
+    const inputValue = map[input.id];
+    if (typeof inputValue !== 'number' || !inputValue) return value;
+    rawCost += (input.qty || 0) * inputValue * getItemTotalPp(input.id);
+  }
+
+  return (value * getItemTotalPp(itemCode) - rawCost) / recipe.pp;
+}
+
 export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrides = {}, hasBothRawAndFinished = false, ppMoney = {}) {
   const id = comp.id || comp._id;
   const recipe = comp.recipe || RECIPES.find(r => r.id === comp.itemCode) || { pp: 1, type: 'raw', inputs: [] };
@@ -671,7 +717,7 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
   // It is the number behind the in-game profit estimate, and it already nets out
   // the raw materials that a processed item uses.
   const ratePerPp = typeof ppMoney?.[comp.itemCode] === 'number'
-    ? ppMoney[comp.itemCode]
+    ? getGamePpValue(comp.itemCode, ppMoney)
     : getItemValuePerPp(comp.itemCode);
   const rawList = comp.employees || comp.workers || comp.workersList || comp.employeesList || [];
 

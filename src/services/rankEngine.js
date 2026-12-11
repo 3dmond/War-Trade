@@ -18,7 +18,7 @@
 //   Production points: https://warera.wiki/en/production-point
 
 import { api } from './wareraApi';
-import { getItemValuePerPp } from '../data/marketMath';
+import { getItemValuePerPp, getGamePpValue } from '../data/marketMath';
 import { resolveCountry } from '../data/wareraCountries';
 
 export const PLAYER_TTL_MS = 5 * 60 * 1000;
@@ -140,7 +140,7 @@ function buildPlayerRecord(userId, companyRows, ppMoney) {
   companyRows.forEach(({ companyId, employees, manager }) => {
     const rows = (employees || []).map((e) => {
       const itemCode = e?.estimate?.itemCode || null;
-      const rate = number(ppMoney?.[itemCode], getItemValuePerPp(itemCode));
+      const rate = number(itemCode && ppMoney?.[itemCode] ? getGamePpValue(itemCode, ppMoney) : undefined, getItemValuePerPp(itemCode));
       const dailyPp = number(e?.estimate?.production) * 24;
       const dailyWage = number(e?.estimate?.wage, number(e?.wage)) * 24;
       const dailyValue = dailyPp * rate;
