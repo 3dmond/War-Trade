@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ArrowRight, Loader2, Activity, AlertCircle, Sun, Moon } from 'lucide-react';
-import { RECIPES } from '../data/gameData';
-import { api, FALLBACK_PRICES } from '../services/wareraApi';
-import { generateCandleData } from '../data/marketMath';
-import ItemIcon from './ItemIcon';
+import { RECIPES } from '../../data/gameData';
+import { api, FALLBACK_PRICES } from '../../services/wareraApi';
+import { generateCandleData } from '../../data/marketMath';
+import ItemIcon from '../common/ItemIcon';
 
 export default function LandingPage({ 
   prices = {}, 

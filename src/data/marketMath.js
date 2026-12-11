@@ -814,7 +814,6 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
   }));
   const unitRawMarketCost = rawInputsBreakdown.reduce((sum, i) => sum + (i.price * i.qty), 0);
 
-  const engineDailyRevenue = engineProducedDailyPp * ratePerPp;
   const grossRevenue = workersDailyRevenue;
   const dailyLaborExpense = workersDailyWages + managerDailyPay;
   const dailyRawExpenseTotal = unitRawMarketCost * baseUnits;
@@ -884,15 +883,6 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
   };
 }
 
-export function calculateSupplyChainLedger(baseCompanies = [], prices = {}, insourceOverrides = {}, hasBothRawAndFinished = false) {
-  return {
-    ledger: [],
-    rawSupply: {},
-    rawDemand: {},
-    enrichedCompanies: baseCompanies
-  };
-}
-
 export function calculatePortfolioOverview({
   companies = [],
   userSkills = {},
@@ -950,11 +940,6 @@ export function calculatePortfolioOverview({
       hasBothRawAndFinished: false
     }
   };
-}
-
-// Backwards-compatibility wrapper
-export function calculateSupplyChainAndOptimization(params = {}) {
-  return calculatePortfolioOverview(params);
 }
 
 // Maps raw WarEra API company documents into reactive portfolio state (v0.27+)

@@ -16,10 +16,10 @@ import {
   Info,
   CheckCircle2
 } from 'lucide-react';
-import { resolveCountry, getCountryFlag, getCountryName } from '../data/wareraCountries';
-import { getTraitInfo } from '../data/employeeTraits';
-import { getWorkerRatePerPp, getWorkerIndividualBonusBreakdown } from '../data/marketMath';
-import { getCountryFlagTheme } from '../data/countryFlagColors';
+import { resolveCountry, getCountryFlag, getCountryName } from '../../data/wareraCountries';
+import { getTraitInfo } from '../../data/employeeTraits';
+import { getWorkerRatePerPp, getWorkerIndividualBonusBreakdown } from '../../data/marketMath';
+import { getCountryFlagTheme } from '../../data/countryFlagColors';
 
 /**
  * Sleek Futuristic AI Robot Avatar Component
@@ -1031,102 +1031,6 @@ export default function EmployeeFifaCard({
 
         </div>
 
-      </div>
-    </div>
-  );
-}
-
-/**
- * Mini FIFA Trading Card Component
- * Used in the stacked deck view to show roster cards peeking in background.
- */
-export function EmployeeFifaCardMini({
-  worker,
-  company,
-  onClick,
-  className = ''
-}) {
-  if (!worker) return null;
-  const isManager = Boolean(worker.isManager || worker.role === 'Manager' || worker.role === 'manager');
-  const resolvedCountry = resolveCountry(
-    worker.nationality || 
-    worker.nationalityCode || 
-    worker.nationalityId || 
-    worker.countryCode || 
-    worker.country ||
-    (isManager ? (company?.countryCode || null) : null)
-  );
-  const countryCode = resolvedCountry?.code && resolvedCountry.code !== 'HQ' 
-    ? resolvedCountry.code 
-    : (isManager ? (company?.countryCode || 'HQ') : 'HQ');
-  const flagEmoji = resolvedCountry?.flag || getCountryFlag(countryCode);
-  const countryName = resolvedCountry?.name && resolvedCountry.code !== 'HQ' 
-    ? resolvedCountry.name 
-    : (isManager ? getCountryName(company?.countryCode || 'HQ') : 'Global HQ');
-  const flagTheme = getCountryFlagTheme(countryCode);
-  const totalProd = worker.breakdown?.production?.total ?? (worker.baseProduction ?? worker.production ?? 99);
-  const totalLuck = worker.breakdown?.luck?.total ?? (worker.luck ?? 1);
-  const avatarUrl = isManager ? (worker.avatarUrl || null) : null;
-
-  return (
-    <div 
-      className={`rounded-2xl p-3.5 border-2 border-[#fef08a] ring-1 ring-[#ca8a04] cursor-pointer select-none transition-all duration-300 hover:brightness-105 flex flex-col justify-between opacity-100 shadow-2xl ${className}`}
-      style={{
-        background: 'linear-gradient(165deg, #fffbeb 0%, #fef08a 12%, #fde047 28%, #facc15 50%, #eab308 75%, #ca8a04 100%)',
-        width: '260px',
-        minHeight: '330px'
-      }}
-      onClick={onClick}
-    >
-      <div className="w-24 h-28 mx-auto rounded-xl overflow-hidden p-0.5 border border-[#8a6316]/60 shadow-md mt-1 bg-gradient-to-b from-[#fceda2] to-[#875c12] relative">
-        {avatarUrl ? (
-          <img src={avatarUrl} alt={worker.name} className="w-full h-full object-cover rounded-[8px]" />
-        ) : (
-          <AiRobotAvatar gender={worker.gender} className="w-full h-full" />
-        )}
-        <div className="absolute bottom-1 inset-x-1 px-1.5 py-0.5 rounded bg-black/75 text-[8px] font-mono font-bold text-white flex items-center justify-between border border-white/10">
-          <span className={worker.gender === 'female' ? 'text-pink-300' : 'text-sky-300'}>
-            {worker.gender === 'female' ? '♀' : '♂'}
-          </span>
-          {isManager && (
-            <span className="text-amber-300 uppercase tracking-wider">
-              MGR
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Worker Name with Country Flag Theme */}
-      <div 
-        className="relative overflow-hidden py-1 px-2 rounded-md border text-center my-2 shadow-xs flex items-center justify-center gap-1.5 animate-flag-wave select-none"
-        style={{
-          background: flagTheme.gradient,
-          borderColor: flagTheme.borderColor,
-        }}
-        title={`${worker.name || worker.username} (${countryName})`}
-      >
-        <div className="animate-flag-sheen" />
-        {flagEmoji && (
-          <span className="text-xs shrink-0 leading-none animate-flag-flutter relative z-10">
-            {flagEmoji}
-          </span>
-        )}
-        <span className="text-xs font-black uppercase text-[#1a1102] truncate block font-sans relative z-10 drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)]">
-          {worker.name || worker.username || 'Employee'}
-        </span>
-      </div>
-
-      {/* Quick Stat Bar */}
-      <div className="flex items-center justify-around py-1 px-2 bg-black/10 rounded-lg border border-[#8a6316]/20 font-mono text-[10px] text-[#2c1d04] font-bold">
-        <span>⛏️ {totalProd} PP</span>
-        <span>•</span>
-        <span>🍀 {totalLuck} LUCK</span>
-      </div>
-
-      <div className="text-center pt-2 pb-1">
-        <span className="text-[9px] font-black text-[#3a2503] uppercase tracking-wider bg-black/15 hover:bg-black/25 px-3 py-1 rounded-full border border-[#875c12]/30 transition">
-          Click to View Card
-        </span>
       </div>
     </div>
   );

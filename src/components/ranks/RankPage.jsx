@@ -8,7 +8,7 @@ import {
   Building2,
   Loader2
 } from 'lucide-react';
-import { api } from '../services/wareraApi';
+import { api } from '../../services/wareraApi';
 import {
   AGE_PRESETS,
   SEX_OPTIONS,
@@ -16,18 +16,17 @@ import {
   snapshotPlayers,
   filterWorkers,
   snapshotWorkers
-} from '../services/rankEngine';
-import { ensureNames, refreshRank, useCountryRank } from '../services/rankStore';
-import { getCountryFlag } from '../data/wareraCountries';
-import { WARERA_COUNTRIES } from '../data/wareraCountriesData';
-import { RECIPES } from '../data/gameData';
+} from '../../services/rankEngine';
+import { ensureNames, refreshRank, useCountryRank } from '../../services/rankStore';
+import { getCountryFlag } from '../../data/wareraCountries';
+import { WARERA_COUNTRIES } from '../../data/wareraCountriesData';
+import { RECIPES } from '../../data/gameData';
 
 const BOARDS = [
   {
     id: 'playerProduction',
     label: 'Citizen Production',
     short: 'Production',
-    caption: 'Citizens whose companies produce the most per day (all workers).',
     icon: Zap,
     type: 'player',
     metricKey: 'production',
@@ -37,7 +36,6 @@ const BOARDS = [
     id: 'playerProfit',
     label: 'Citizen Profit',
     short: 'Profit',
-    caption: 'Citizens whose companies earn the most profit per day (all workers).',
     icon: Coins,
     type: 'player',
     metricKey: 'profit',
@@ -47,7 +45,6 @@ const BOARDS = [
     id: 'workers',
     label: 'Workers',
     short: 'Workers',
-    caption: 'Workers in citizens\u2019 companies. Sort by production or by the money they earn their owner.',
     icon: Users,
     type: 'worker',
     metricKey: 'production',
@@ -57,7 +54,6 @@ const BOARDS = [
     id: 'companyProfit',
     label: 'Companies',
     short: 'Companies',
-    caption: 'The single most profitable company per day, with 7-day and 30-day estimates.',
     icon: Building2,
     type: 'company',
     metricKey: 'profit',
@@ -396,11 +392,6 @@ export default function RankPage({ currentUser }) {
               </button>
             );
           })}
-        </div>
-        <div className="text-[11px] text-slate-500 pb-2">
-          {workerBoard
-            ? `Workers in citizens\u2019 companies, sorted by ${workerMetric === 'profit' ? 'the money they earn their owner' : 'production'}.`
-            : board.caption}
         </div>
       </div>
 

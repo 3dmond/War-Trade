@@ -35,11 +35,11 @@ import {
   Activity,
   Settings
 } from 'lucide-react';
-import { RECIPES } from '../data/gameData';
-import { generateCandleData, prependHistoricalCandles } from '../data/marketMath';
-import { api } from '../services/wareraApi';
+import { RECIPES } from '../../data/gameData';
+import { generateCandleData, prependHistoricalCandles } from '../../data/marketMath';
+import { api } from '../../services/wareraApi';
 import ChartDrawingsOverlay from './ChartDrawingsOverlay';
-import ItemIcon from './ItemIcon';
+import ItemIcon from '../common/ItemIcon';
 import ChartSettingsModal from './ChartSettingsModal';
 
 export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook = {}, onRefreshPrices, isRefreshing = false, initialItemCode = 'ammo' }) {

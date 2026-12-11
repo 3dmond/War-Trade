@@ -1,5 +1,5 @@
 import React from 'react';
-import { getCountryFlagTheme } from '../data/countryFlagColors';
+import { getCountryFlagTheme } from '../../data/countryFlagColors';
 
 /**
  * CountryFlagBadge

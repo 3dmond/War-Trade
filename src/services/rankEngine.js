@@ -368,8 +368,6 @@ export function buildRankings(snapshot, filters = {}, workerMetric = 'production
     // One workers board. The sort key follows the chosen filter, and both
     // production and profit stay in every row.
     workerRows,
-    workerProduction: rank(workers.slice().sort(byDesc('dailyPp'))),
-    workerProfit: rank(workers.slice().sort(byDesc('dailyProfit'))),
     companyProfit: rank(companies.slice().sort(byDesc('dailyProfit'))),
     workerPoolSize: workers.length,
     citizenCount: players.length

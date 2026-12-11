@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRightLeft, Crown, Loader2, Users } from 'lucide-react';
-import { filterWorkers, snapshotPlayers } from '../services/rankEngine';
-import { ensureNames, useCountryRank } from '../services/rankStore';
-import { getCountryFlag, resolveCountry } from '../data/wareraCountries';
-import { RECIPES } from '../data/gameData';
+import { filterWorkers, snapshotPlayers } from '../../services/rankEngine';
+import { ensureNames, useCountryRank } from '../../services/rankStore';
+import { getCountryFlag, resolveCountry } from '../../data/wareraCountries';
+import { RECIPES } from '../../data/gameData';
 
 const ITEM_NAMES = RECIPES.reduce((acc, r) => {
   acc[r.id] = r.name;

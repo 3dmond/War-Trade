@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User, Search, CheckCircle2, AlertCircle, X, Shield, Building2 } from 'lucide-react';
-import { api } from '../services/wareraApi';
+import { api } from '../../services/wareraApi';
 
 export default function ProfileSyncModal({ isOpen, onClose, onSyncUser, currentUserData }) {
   const [searchQuery, setSearchQuery] = useState('');

@@ -16,7 +16,7 @@ import {
   XCircle,
   HelpCircle
 } from 'lucide-react';
-import { RECIPES } from '../data/gameData';
+import { RECIPES } from '../../data/gameData';
 
 export default function MarketTerminal({ 
   prices = {}, 
@@ -331,7 +331,7 @@ export default function MarketTerminal({
           </div>
 
           <div className="px-4 py-2.5 bg-[#0e121a] border-t border-zinc-800 text-[11px] text-zinc-500 font-mono flex items-center justify-between">
-            <span>Showing {filteredRows.length} assets • Click any row to inspect recipe tree & batch calculator</span>
+            <span>Showing {filteredRows.length} assets</span>
             <span className="text-amber-400">REAL-TIME WARERA FEED</span>
           </div>
         </div>

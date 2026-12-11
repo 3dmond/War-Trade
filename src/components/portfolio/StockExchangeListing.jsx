@@ -21,14 +21,14 @@ import {
   Minimize2,
   X
 } from 'lucide-react';
-import ItemIcon from './ItemIcon';
+import ItemIcon from '../common/ItemIcon';
 import MetricBreakdownModal from './MetricBreakdownModal';
-import { api } from '../services/wareraApi';
-import { RECIPES } from '../data/gameData';
-import { getCountryFlag, getCountryName } from '../data/wareraCountries';
-import { getCompanyTheme } from '../data/companyThemes';
-import CountryFlagBadge from './CountryFlagBadge';
-import { isCompanyDisabled } from '../data/marketMath';
+import { api } from '../../services/wareraApi';
+import { RECIPES } from '../../data/gameData';
+import { getCountryFlag, getCountryName } from '../../data/wareraCountries';
+import { getCompanyTheme } from '../../data/companyThemes';
+import CountryFlagBadge from '../common/CountryFlagBadge';
+import { isCompanyDisabled } from '../../data/marketMath';
 
 const PIPELINE_META = {
   iron: { name: 'Metallurgy Pipeline', rawName: 'Iron', endName: 'Steel', endCode: 'steel' },

@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
 import { X, CheckCircle2, ShieldCheck, Zap, Sparkles, Smile, TrendingUp, AlertTriangle, Users, Wrench } from 'lucide-react';
-import { GoldCoin } from './CompanyPortfolio';
-import { getTraitInfo } from '../data/employeeTraits';
-import { getWorkerRatePerPp } from '../data/marketMath';
-import { getCompanyTheme } from '../data/companyThemes';
+import GoldCoin from '../common/GoldCoin';
+import { getTraitInfo } from '../../data/employeeTraits';
+import { getWorkerRatePerPp } from '../../data/marketMath';
+import { getCompanyTheme } from '../../data/companyThemes';
 
 export default function EmployeeAuditModal({
   isOpen = false,

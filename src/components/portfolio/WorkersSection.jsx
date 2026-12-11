@@ -3,9 +3,9 @@ import {
   Users, Zap, Coins, TrendingUp, ArrowDown, ArrowUp, Smile, Hammer,
   Search, X, AlertTriangle, Clock, GraduationCap, ChevronDown, ChevronUp
 } from 'lucide-react';
-import { getTraitInfo } from '../data/employeeTraits';
-import { getCountryFlag } from '../data/wareraCountries';
-import { RECIPES } from '../data/gameData';
+import { getTraitInfo } from '../../data/employeeTraits';
+import { getCountryFlag } from '../../data/wareraCountries';
+import { RECIPES } from '../../data/gameData';
 
 const ITEM_NAMES = RECIPES.reduce((acc, r) => {
   acc[r.id] = r.name;
@@ -575,6 +575,8 @@ export default function WorkersSection({ companies = [] }) {
           {visibleRows.length.toLocaleString()} of {rows.length.toLocaleString()} workers
         </span>
       </div>
+
+      <div className="text-[10px] text-slate-400 px-1">Click a column header to sort.</div>
 
       {/* Roster */}
       <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs">

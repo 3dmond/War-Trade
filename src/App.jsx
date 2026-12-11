@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import Header from './components/Header';
-import WarEraTerminal from './components/WarEraTerminal';
-import CompanyPortfolio from './components/CompanyPortfolio';
-import RankPage from './components/RankPage';
-import ProfileSyncModal from './components/ProfileSyncModal';
-import LandingPage from './components/LandingPage';
+import Header from './components/layout/Header';
+import WarEraTerminal from './components/trade/WarEraTerminal';
+import CompanyPortfolio from './components/portfolio/CompanyPortfolio';
+import RankPage from './components/ranks/RankPage';
+import ProfileSyncModal from './components/layout/ProfileSyncModal';
+import LandingPage from './components/layout/LandingPage';
 import { api, FALLBACK_PRICES } from './services/wareraApi';
 import { isRankScanning } from './services/rankStore';
 import { RECIPES } from './data/gameData';

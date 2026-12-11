@@ -16,9 +16,9 @@ import {
   Bot
 } from 'lucide-react';
 import EmployeeAuditModal from './EmployeeAuditModal';
-import { getCompanyTheme } from '../data/companyThemes';
-import { RECIPES } from '../data/gameData';
-import { isCompanyDisabled, getWorkerRatePerPp } from '../data/marketMath';
+import { getCompanyTheme } from '../../data/companyThemes';
+import { RECIPES } from '../../data/gameData';
+import { isCompanyDisabled, getWorkerRatePerPp } from '../../data/marketMath';
 
 const RAW_MATERIAL_NAMES = {
   grain: 'Grain',
@@ -883,7 +883,6 @@ export default function MetricBreakdownModal({
                 </div>
                 <div className="text-left sm:text-right text-xs font-mono text-slate-600">
                   <div>Daily Output: <span className="font-bold text-slate-900">{marketOverview.totalBaseDailyUnits.toFixed(1)} units/day</span></div>
-                  <div className="text-[11px] text-slate-400">Calculated at current live spot prices</div>
                 </div>
               </div>
 
@@ -1585,9 +1584,6 @@ export default function MetricBreakdownModal({
                 <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                   <span className="text-xs font-bold font-mono text-slate-700 uppercase">
                     AI Employee Wage & Production Details ({activeWorkers.length} Active Workers{allWorkers.length > activeWorkers.length ? ` • ${allWorkers.length - activeWorkers.length} in disabled facilities` : ''})
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Daily Salary = Hourly Rate * 24 Hours • Click any employee to inspect breakdown
                   </span>
                 </div>
                 <div className="overflow-x-auto">
