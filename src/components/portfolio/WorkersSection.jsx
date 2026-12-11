@@ -392,7 +392,7 @@ export default function WorkersSection({ companies = [] }) {
       }
       return (av - bv) * direction;
     });
-  }, [rows, sortKey, sortDir, traitFilter, companyFilter, quick, search]);
+  }, [rows, sortKey, sortDir, traitFilter, companyFilter, quick]);
 
   const totals = useMemo(() => {
     const active = rows.filter((w) => !w.disabled);
