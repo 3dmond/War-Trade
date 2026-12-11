@@ -309,33 +309,22 @@ export default function EmployeeFifaCard({
   const toolItem = worker.toolItem || worker.tool || worker._raw?.toolItem || null;
   const toolStatus = worker.toolStatus || worker._raw?.toolStatus || null;
   const toolSkills = toolItem?.skills || {};
-  const toolProdBonus = toolSkills.production ?? toolStatus?.bonusPercent ?? 0;
   const toolState = typeof toolItem?.state === 'number' ? toolItem.state : (toolItem ? 100 : null);
   const toolMaxState = toolItem?.maxState || 100;
+  const toolBroken = toolState !== null && toolState <= 0;
+  const toolProdBonus = toolBroken ? 0 : (toolSkills.production ?? toolStatus?.bonusPercent ?? 0);
 
   // Resolve Tool Symbol / Icon & Name
-  const getToolDisplay = (tool) => {
-    if (!tool) return null;
-    const code = (tool.code || '').toLowerCase();
-    let symbol = '🔧';
-    let name = tool.code || 'Equipped Tool';
-
-    if (code.includes('hammer')) {
-      symbol = '🔨';
-      name = code.replace('hammer', 'Hammer Lv.');
-    } else if (code.includes('wrench')) {
-      symbol = '🔧';
-      name = code.replace('wrench', 'Wrench Lv.');
-    } else if (code.includes('drill')) {
-      symbol = '⚡';
-      name = code.replace('drill', 'Drill Lv.');
-    } else if (code.includes('pickaxe') || code.includes('pick')) {
-      symbol = '⛏️';
-      name = code.replace('pickaxe', 'Pickaxe Lv.').replace('pick', 'Pick Lv.');
-    }
-    return { symbol, name };
+  const toolIcon = '⚒️';
+  const toolRarityColor = (pct) => {
+    if (pct >= 46) return 'text-red-600';
+    if (pct >= 31) return 'text-amber-600';
+    if (pct >= 21) return 'text-purple-600';
+    if (pct >= 13) return 'text-blue-600';
+    if (pct >= 7) return 'text-green-600';
+    return 'text-gray-500';
   };
-  const toolDisplay = getToolDisplay(toolItem);
+  const toolBoostColor = toolRarityColor(toolProdBonus || 0);
 
   // Breakdowns
   const breakdown = worker.breakdown || worker._raw?.breakdown || {};
@@ -436,8 +425,6 @@ export default function EmployeeFifaCard({
         WebkitFontSmoothing: 'antialiased',
         MozOsxFontSmoothing: 'grayscale',
         textRendering: 'optimizeLegibility',
-        backfaceVisibility: 'hidden',
-        transform: 'translateZ(0)',
       }}
     >
       {/* 
@@ -489,12 +476,12 @@ export default function EmployeeFifaCard({
                   : 'bg-black/5 border-dashed border-[#8a6316]/30 text-[#694b12]'
               }`}
             >
-              {toolItem ? (
+              {toolItem && !toolBroken ? (
                 <div className="space-y-1.5">
-                  {/* Tool Symbol & Name */}
+                  {/* Tool Icon & Boost */}
                   <div className="flex items-center gap-1.5 truncate text-[11px] sm:text-xs font-bold text-[#2a1a02]">
-                    <span className="text-base">{toolDisplay?.symbol || '🔧'}</span>
-                    <span className="truncate font-mono font-black text-slate-950 text-xs sm:text-sm">{toolDisplay?.name || toolItem.code}</span>
+                    <span className="text-base">{toolIcon}</span>
+                    <span className={`truncate font-mono font-black text-xs sm:text-sm ${toolBoostColor}`}>+{toolProdBonus}%</span>
                   </div>
 
                   {/* Tool Durability State */}
@@ -513,9 +500,9 @@ export default function EmployeeFifaCard({
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-center gap-1.5 text-xs font-mono font-bold text-amber-950 py-3">
-                  <Wrench className="w-4 h-4 text-[#694b12]" />
-                  <span>No Tool Equipped</span>
+                <div className={`flex items-center justify-center gap-1.5 text-xs font-mono font-bold py-3 ${toolBroken ? 'text-rose-900' : 'text-amber-950'}`}>
+                  <Wrench className={`w-4 h-4 ${toolBroken ? 'text-rose-700' : 'text-[#694b12]'}`} />
+                  <span>{toolBroken ? 'Broken Tool' : 'No Tool Equipped'}</span>
                 </div>
               )}
             </div>
@@ -1218,7 +1205,7 @@ export function EmployeeProductionBreakdown({
                 </div>
                 {b.toolBonus !== 0 && (
                   <div className="flex justify-between text-slate-300">
-                    <span>Tool ({b.toolName || worker.toolItem?.code || 'Equipped'}):</span>
+                    <span>AnvilBreaker:</span>
                     <strong className={b.toolBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
                       {b.toolBonus > 0 ? `+${b.toolBonus}%` : `${b.toolBonus}%`}
                     </strong>

@@ -1,17 +1,40 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, ShieldCheck, Trophy } from 'lucide-react';
+import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, Trophy } from 'lucide-react';
 
-export default function Header({ 
-  userData, 
+export default function Header({
+  userData,
   onOpenSyncModal,
   onDisconnect,
+  onSwitchUser,
   activeTab = 'portfolio',
   setActiveTab
 }) {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = useState(false);
+  const [isDesktopProfileOpen, setIsDesktopProfileOpen] = useState(false);
+  const [switchQuery, setSwitchQuery] = useState('');
+  const [isSwitching, setIsSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState('');
   const navRef = useRef(null);
   const profileRef = useRef(null);
+  const desktopProfileRef = useRef(null);
+
+  const handleLoadPlayer = async (e) => {
+    if (e) e.preventDefault();
+    if (!switchQuery.trim() || !onSwitchUser) return;
+    setIsSwitching(true);
+    setSwitchError('');
+    try {
+      await onSwitchUser(switchQuery.trim());
+      setSwitchQuery('');
+      setIsDesktopProfileOpen(false);
+      setIsMobileProfileOpen(false);
+    } catch (err) {
+      setSwitchError(err?.message || 'Could not load that player.');
+    } finally {
+      setIsSwitching(false);
+    }
+  };
 
   // Close menus when clicking outside
   useEffect(() => {
@@ -21,6 +44,9 @@ export default function Header({
       }
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setIsMobileProfileOpen(false);
+      }
+      if (desktopProfileRef.current && !desktopProfileRef.current.contains(e.target)) {
+        setIsDesktopProfileOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -169,22 +195,32 @@ export default function Header({
                       </div>
                     </div>
 
+                    {/* Load another player */}
+                    <form onSubmit={handleLoadPlayer} className="space-y-1.5">
+                      <div className="text-[10px] font-bold font-mono text-slate-400 uppercase px-1">Load another player</div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={switchQuery}
+                          onChange={(e) => setSwitchQuery(e.target.value)}
+                          placeholder="Username or ID"
+                          className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isSwitching || !switchQuery.trim()}
+                          className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg disabled:opacity-40"
+                        >
+                          {isSwitching ? '...' : 'Load'}
+                        </button>
+                      </div>
+                      {switchError && (
+                        <div className="text-[10px] text-rose-600 px-1">{switchError}</div>
+                      )}
+                    </form>
+
                     {/* Actions */}
                     <div className="space-y-1">
-                      <button
-                        onClick={() => {
-                          if (onOpenSyncModal) onOpenSyncModal();
-                          setIsMobileProfileOpen(false);
-                        }}
-                        className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition"
-                      >
-                        <span className="flex items-center gap-2">
-                          <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                          <span>Profile & In-game Stats</span>
-                        </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                      </button>
-
                       {onDisconnect && (
                         <button
                           onClick={() => {
@@ -275,11 +311,11 @@ export default function Header({
           {/* Desktop Right Status & Profile Controls */}
           <div className="hidden md:flex items-center space-x-2">
             {userData?.username ? (
-              <div className="flex items-center space-x-1.5">
+              <div className="relative" ref={desktopProfileRef}>
                 <button
-                  onClick={onOpenSyncModal}
+                  onClick={() => setIsDesktopProfileOpen((v) => !v)}
                   className="flex items-center space-x-2 px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 transition font-mono font-medium"
-                  title="Profile details & stats"
+                  title="Profile menu"
                 >
                   <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">
                     {userData.username.charAt(0).toUpperCase()}
@@ -287,14 +323,67 @@ export default function Header({
                   <span>@{userData.username}</span>
                   <span className="text-slate-500 text-[10px]">Lv.{userData.leveling?.level || 1}</span>
                 </button>
-                {onDisconnect && (
-                  <button
-                    onClick={onDisconnect}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                    title="Switch account / disconnect"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
+
+                {isDesktopProfileOpen && (
+                  <div className="absolute right-0 top-12 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="flex items-center space-x-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 mb-2">
+                      <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 flex items-center justify-center text-sm font-black shadow-xs">
+                        {userData.username.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-black text-slate-900 text-sm truncate font-sans">
+                          @{userData.username}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          <span className="font-bold text-amber-700">Lv.{userData.leveling?.level || 1}</span>
+                          {userData.countryCode && (
+                            <span className="text-[10px] text-slate-400"> • {userData.countryCode}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <form onSubmit={handleLoadPlayer} className="space-y-1.5 mb-2">
+                      <div className="text-[10px] font-bold font-mono text-slate-400 uppercase px-1">Load another player</div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={switchQuery}
+                          onChange={(e) => setSwitchQuery(e.target.value)}
+                          placeholder="Username or ID"
+                          className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isSwitching || !switchQuery.trim()}
+                          className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg disabled:opacity-40"
+                        >
+                          {isSwitching ? '...' : 'Load'}
+                        </button>
+                      </div>
+                      {switchError && (
+                        <div className="text-[10px] text-rose-600 px-1">{switchError}</div>
+                      )}
+                    </form>
+
+                    <div className="space-y-1">
+                      {onDisconnect && (
+                        <button
+                          onClick={() => {
+                            if (onDisconnect) onDisconnect();
+                            setIsDesktopProfileOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                        >
+                          <span className="flex items-center gap-2">
+                            <LogOut className="w-4 h-4" />
+                            <span>Log Out / Switch Account</span>
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             ) : (

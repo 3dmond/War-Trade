@@ -189,6 +189,15 @@ export default function App() {
     } catch (e) {}
   };
 
+  const handleSwitchUser = async (input) => {
+    const freshDossier = await api.resolveUserFull(input);
+    if (!freshDossier?.user) {
+      throw new Error('Player not found.');
+    }
+    handleSyncUser(freshDossier);
+    setIsSyncModalOpen(false);
+  };
+
   const user = dossier?.user;
 
   // First page (Binance-inspired onboarding / profile link gate)
@@ -210,6 +219,7 @@ export default function App() {
         userData={user}
         onOpenSyncModal={() => setIsSyncModalOpen(true)}
         onDisconnect={handleDisconnect}
+        onSwitchUser={handleSwitchUser}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
       />

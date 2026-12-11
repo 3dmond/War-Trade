@@ -102,6 +102,8 @@ export default function EmployeeAuditModal({
   // Tool Item details
   const toolItem = worker.toolItem || worker.tool || worker._raw?.toolItem || null;
   const toolStatus = worker.toolStatus || worker._raw?.toolStatus || null;
+  const toolState = typeof toolItem?.state === 'number' ? toolItem.state : (toolItem ? 100 : null);
+  const toolBroken = toolState !== null && toolState <= 0;
 
   return (
     <div 
@@ -235,7 +237,7 @@ export default function EmployeeAuditModal({
                   <span>Equipped Tool Hardware</span>
                 </span>
                 <span className="text-[10px] font-bold text-sky-700 uppercase bg-sky-50 px-2 py-0.5 border border-sky-200">
-                  {toolItem.code || 'Tool'}
+                  ⚒️ AnvilBreaker
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3 text-slate-700">
@@ -256,7 +258,7 @@ export default function EmployeeAuditModal({
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase">Skill Multiplier</span>
                   <strong className="text-emerald-700 font-bold block mt-0.5">
-                    +{toolItem.skills?.production ?? toolStatus?.bonusPercent ?? 0}% Production
+                    {toolBroken ? '0%' : `+${toolItem.skills?.production ?? toolStatus?.bonusPercent ?? 0}%`} Production{toolBroken ? ' (broken)' : ''}
                   </strong>
                 </div>
               </div>

@@ -1721,7 +1721,7 @@ export default function CompanyPortfolio({
                                 {/* Modifiers (Tool, Traits, Morale, Specialization, Mgmt, Manager, Regional) */}
                                 {b.toolBonus !== 0 && (
                                   <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
-                                    <span>Tool ({b.toolName || w.toolItem?.code || 'Equipped'}):</span>
+                                    <span>AnvilBreaker:</span>
                                     <strong className={b.toolBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
                                       {b.toolBonus > 0 ? `+${b.toolBonus}%` : `${b.toolBonus}%`}
                                     </strong>

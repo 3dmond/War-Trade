@@ -71,12 +71,18 @@ export function getWorkerIndividualBonusBreakdown(worker, company = {}, ownerMgm
     : (Array.isArray(bonusBreakdownData?.contributions) ? bonusBreakdownData.contributions : null);
 
   // 1. Tool Bonus (worker specific)
+  const toolObj = worker.toolItem || worker.tool || worker._raw?.toolItem || null;
+  const toolState = typeof toolObj?.state === 'number' ? toolObj.state : null;
+  const toolBroken = toolState !== null && toolState <= 0;
+
   const toolContrib = bonusContributions?.find(c => c.source === 'tool');
-  const toolBonus = toolContrib
-    ? toolContrib.percent
-    : (typeof bonusBreakdownData.tool === 'number'
-        ? bonusBreakdownData.tool
-        : (worker.toolStatus?.bonusPercent || worker.toolItem?.skills?.production || worker.tool?.skills?.production || 0));
+  const toolBonus = toolBroken
+    ? 0
+    : (toolContrib
+        ? toolContrib.percent
+        : (typeof bonusBreakdownData.tool === 'number'
+            ? bonusBreakdownData.tool
+            : (worker.toolStatus?.bonusPercent || worker.toolItem?.skills?.production || worker.tool?.skills?.production || 0)));
 
   // 2. Traits Bonus (worker specific)
   const traitContribs = bonusContributions?.filter(c => !['management', 'manager', 'coreRegion', 'regional', 'deposit', 'happiness', 'tool', 'specialization'].includes(c.source)) || [];
@@ -160,7 +166,7 @@ export function getWorkerIndividualBonusBreakdown(worker, company = {}, ownerMgm
 
   const dailyOutputPp = Number((hourlyOutputPp * 24).toFixed(2));
 
-  const toolName = worker.toolItem?.name || worker.toolItem?.code || worker.tool?.name || worker.toolStatus?.name || (toolBonus !== 0 ? 'Equipped Tool' : null);
+  const toolName = toolBonus !== 0 ? 'AnvilBreaker' : null;
 
   const activeModifiers = [];
   if (toolBonus !== 0) activeModifiers.push({ label: toolName ? `Tool (${toolName})` : 'Tool', percent: toolBonus, type: 'individual' });

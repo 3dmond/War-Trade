@@ -143,8 +143,8 @@ export default function WorkforceFifaCarousel({
   const isMobile = windowWidth < 640;
   const isTablet = windowWidth >= 640 && windowWidth < 1024;
   const sideX = isMobile ? 88 : isTablet ? 145 : 160;
-  const centerScale = isMobile ? 0.82 : 1.0;
-  const sideScale = isMobile ? 0.65 : 0.82;
+  const centerScale = isMobile ? 1.0 : 1.0;
+  const sideScale = isMobile ? 0.72 : 0.86;
 
   /**
    * Computes 3D transform & visual properties for each worker card.
@@ -176,7 +176,7 @@ export default function WorkforceFifaCarousel({
         return {
           transform: `translate3d(calc(-50% + ${xOffset}px), -50%, -40px) scale(${sideScale}) rotateY(${rotY}deg)`,
           zIndex: 20,
-          opacity: 0.94,
+          opacity: 0.98,
           pointerEvents: 'auto'
         };
       }
@@ -201,7 +201,7 @@ export default function WorkforceFifaCarousel({
       return {
         transform: `translate3d(calc(-50% + ${sideX}px), -50%, -40px) scale(${sideScale}) rotateY(12deg)`,
         zIndex: isTransitioning && animatingFromIdx === index ? 22 : 18,
-        opacity: 0.94,
+        opacity: 0.98,
         pointerEvents: 'auto'
       };
     }
@@ -211,7 +211,7 @@ export default function WorkforceFifaCarousel({
       return {
         transform: `translate3d(calc(-50% - ${sideX}px), -50%, -40px) scale(${sideScale}) rotateY(-12deg)`,
         zIndex: isTransitioning && animatingFromIdx === index ? 22 : 18,
-        opacity: 0.94,
+        opacity: 0.98,
         pointerEvents: 'auto'
       };
     }

@@ -1,9 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Users, Zap, Coins, TrendingUp, ArrowDown, ArrowUp, Smile, Hammer,
+  Users, Zap, Coins, TrendingUp, ArrowDown, ArrowUp, Smile,
   X, AlertTriangle, Clock, GraduationCap
 } from 'lucide-react';
 import { getTraitInfo } from '../../data/employeeTraits';
+
+function toolRarityColor(pct) {
+  if (pct >= 46) return 'text-red-600';
+  if (pct >= 31) return 'text-amber-600';
+  if (pct >= 21) return 'text-purple-600';
+  if (pct >= 13) return 'text-blue-600';
+  if (pct >= 7) return 'text-green-600';
+  return 'text-gray-500';
+}
 import { getCountryFlag } from '../../data/wareraCountries';
 import { RECIPES } from '../../data/gameData';
 
@@ -48,7 +57,9 @@ function traitMark(info, status) {
 function traitStatus(worker, info, coworkersCount) {
   if (!info) return 'neutral';
   if (info.isNegative) return 'negative';
-  const hasTool = Boolean(worker.toolItem || worker.tool);
+  const toolObj = worker.toolItem || worker.tool || null;
+  const toolState = typeof toolObj?.state === 'number' ? toolObj.state : null;
+  const hasTool = Boolean(toolObj) && (toolState === null || toolState > 0);
   if (info.code === 'handy') return hasTool ? 'active' : 'idle';
   if (info.code === 'improviser') return hasTool ? 'idle' : 'active';
   if (info.isCoworkerLinked) return coworkersCount > 0 ? 'active' : 'idle';
@@ -193,9 +204,9 @@ function WorkerBaseModal({ worker, onClose }) {
             </div>
             <div className="bg-slate-50 rounded-lg px-2.5 py-2 flex justify-between">
               <span className="text-slate-500 font-sans">Tool</span>
-              <span className={worker.toolBonus > 0 ? 'text-slate-900 font-bold' : 'text-slate-400'}>
-                {worker.toolBonus > 0 ? `+${worker.toolBonus}%` : 'No tool'}
-                {worker.toolPct !== null ? ` · ${worker.toolPct}%` : ''}
+              <span className={worker.toolBonus > 0 ? 'text-slate-900 font-bold' : (worker.toolBroken ? 'text-rose-600 font-bold' : 'text-slate-400')}>
+                {worker.toolBonus > 0 ? `+${worker.toolBonus}%` : (worker.toolBroken ? 'Broken tool' : 'No tool')}
+                {worker.toolPct !== null && !worker.toolBroken ? ` · ${worker.toolPct}%` : ''}
               </span>
             </div>
             <div className="bg-slate-50 rounded-lg px-2.5 py-2 flex justify-between">
@@ -315,9 +326,12 @@ export default function WorkersSection({ companies = [] }) {
           happiness: typeof w.happiness === 'number' ? w.happiness : null,
           potential: typeof w.potential === 'number' ? w.potential : null,
           potentialMax: w.potentialMax || null,
-          toolBonus: typeof w.toolStatus?.bonusPercent === 'number'
-            ? w.toolStatus.bonusPercent
-            : (typeof tool?.skills?.production === 'number' ? tool.skills.production : 0),
+          toolBroken: toolState !== null && toolState <= 0,
+          toolBonus: (toolState !== null && toolState <= 0)
+            ? 0
+            : (typeof w.toolStatus?.bonusPercent === 'number'
+                ? w.toolStatus.bonusPercent
+                : (typeof tool?.skills?.production === 'number' ? tool.skills.production : 0)),
           toolName: tool?.name || tool?.code || w.toolStatus?.name || null,
           toolState,
           toolPct: toolState !== null ? Math.round((toolState / toolMax) * 100) : null,
@@ -635,10 +649,10 @@ export default function WorkersSection({ companies = [] }) {
                     <td className="px-3 py-1.5">
                       {w.toolBonus > 0 ? (
                         <span
-                          className={`inline-flex items-center gap-1 font-sans text-[11px] ${w.toolPct !== null && w.toolPct < 30 ? 'text-rose-600' : 'text-slate-700'}`}
-                          title={`${w.toolName || 'Tool'} · +${w.toolBonus}% production${w.toolPct !== null ? ` · ${w.toolPct}% condition` : ''}`}
+                          className={`inline-flex items-center gap-1 font-sans text-[11px] ${toolRarityColor(w.toolBonus)}`}
+                          title={`AnvilBreaker · +${w.toolBonus}% production${w.toolPct !== null ? ` · ${w.toolPct}% condition` : ''}`}
                         >
-                          <Hammer className="w-3.5 h-3.5 text-slate-500" />
+                          <span className="text-sm">⚒️</span>
                           <span className="font-mono font-bold">+{w.toolBonus}%</span>
                           {w.toolPct !== null && (
                             <span className={`text-[10px] font-mono ${w.toolPct < 30 ? 'text-rose-600 font-bold' : 'text-slate-400'}`}>
@@ -647,8 +661,9 @@ export default function WorkersSection({ companies = [] }) {
                           )}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-sans">
-                          <Hammer className="w-3.5 h-3.5 text-slate-300" /> None
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-sans ${w.toolBroken ? 'text-rose-600' : 'text-slate-400'}`}>
+                          <span className="text-sm">⚒️</span>
+                          {w.toolBroken ? 'Broken' : 'None'}
                         </span>
                       )}
                     </td>
