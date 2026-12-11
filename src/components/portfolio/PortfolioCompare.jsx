@@ -352,7 +352,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                   );
                 }
                 return (
-                  <tr key={row.label} className="border-t border-slate-100">
+                  <tr key={`row-${rowIndex}`} className="border-t border-slate-100">
                     <td className="px-3 py-1.5 text-slate-500">{row.label}</td>
                     {summaries.map((summary, index) => {
                       const value = summary ? (row.text ? row.text(summary) : row.get(summary)) : null;
