@@ -515,6 +515,7 @@ export { mapCompanyFromDossier };
 export default function CompanyPortfolio({ 
   dossier, 
   prices = {}, 
+  ppMoney = {},
   onOpenSyncModal,
   onRefreshPrices,
   onUpdateDossier,
@@ -807,9 +808,10 @@ export default function CompanyPortfolio({
       companies: baseCompaniesData,
       userSkills: user?.skills,
       prices,
-      insourceOverrides
+      insourceOverrides,
+      ppMoney
     });
-  }, [baseCompaniesData, user?.skills, prices, insourceOverrides]);
+  }, [baseCompaniesData, user?.skills, prices, insourceOverrides, ppMoney]);
 
   // 3. Complete Financials based on Base Operations, Storage, and Upgrades
   const analyzedCompanies = useMemo(() => {
@@ -911,8 +913,9 @@ export default function CompanyPortfolio({
           : 1;
         engineExtraPph = Math.max(0, (nextEngineTier.ppPerHour || 0) - (comp.engineTier.ppPerHour || 0)) * engineEffFactor;
         engineExtraDailyPp = engineExtraPph * 24;
-        const extraDailyUnits = recipe.pp > 0 ? (engineExtraDailyPp / recipe.pp) : 0;
-        engineExtraProfitDaily = extraDailyUnits * comp.baseNetProfitPerUnit;
+        // An engine upgrade adds no wage, so the extra output is worth its
+        // game value per PP.
+        engineExtraProfitDaily = engineExtraDailyPp * (comp.ppMoneyRate || 0);
         enginePaybackDays = engineExtraProfitDaily > 0 ? (engineUpgradeCoins / engineExtraProfitDaily) : 999;
       }
 
@@ -1386,9 +1389,15 @@ export default function CompanyPortfolio({
                         {activeCompany.companyProducedDailyPp.toFixed(1)} PP/day
                       </strong>
                       <span className="text-[9px] text-emerald-700 block font-semibold">
-                        Bonuses included
+                        Engine + staff
                       </span>
                     </div>
+                  </div>
+                  <div className="flex justify-between items-center py-0.5 text-slate-500">
+                    <span>Employees&apos; PP (game estimate):</span>
+                    <strong className="text-slate-700 font-mono">
+                      {(activeCompany.economicsDailyPp || 0).toFixed(1)} PP/day
+                    </strong>
                   </div>
                   <div className="flex justify-between items-center py-0.5 text-slate-600">
                     <span>Output Yield:</span>
@@ -1924,8 +1933,8 @@ export default function CompanyPortfolio({
                   </div>
 
                   <div className="flex flex-wrap justify-between items-center gap-3 p-2.5 rounded-xl bg-slate-50">
-                    <span className="font-sans" title="Stable in-game PP rate used for revenue and profit">
-                      Game Rate per Unit:
+                    <span className="font-sans" title="Live gameStat money value of one PP for this item. It already nets out the raw materials.">
+                      Game Value per Unit:
                     </span>
                     <strong className="text-slate-900 font-bold">
                       {(activeCompany.ratePerPp * (activeCompany.recipe?.pp || 0)).toFixed(3)} BTC / unit
@@ -1941,20 +1950,19 @@ export default function CompanyPortfolio({
 
                   <div className="flex flex-wrap justify-between items-center gap-3 p-2.5 rounded-xl bg-slate-50">
                     <span className="font-sans">Raw Material Inputs:</span>
-                    <strong className={activeCompany.baseRawCostPerUnit > 0 ? "text-rose-500 font-bold" : "text-emerald-600 font-bold"}>
-                      {activeCompany.isRaw ? (
-                        <span>0.000 BTC (Natural Extraction)</span>
-                      ) : (
-                        (activeCompany.totalCostAvoided || 0) > 0 ? (
-                          <span>
-                            -{((activeCompany.adjustedRawCashExpense || 0) / (activeCompany.baseUnits || 1)).toFixed(3)} BTC
-                            <span className="text-[10px] text-emerald-600 font-sans font-normal ml-1">
-                              (+{((activeCompany.totalCostAvoided || 0) / (activeCompany.baseUnits || 1)).toFixed(3)} saved)
-                            </span>
+                    <strong className={activeCompany.baseRawCostPerUnit > 0 ? "text-rose-500 font-bold text-right" : "text-emerald-600 font-bold text-right"}>
+                      {activeCompany.baseRawCostPerUnit > 0 ? (
+                        <span>
+                          -{activeCompany.baseRawCostPerUnit.toFixed(3)} BTC
+                          <span className="block text-[10px] font-normal text-slate-500 font-sans">
+                            {(activeCompany.rawInputsBreakdown || [])
+                              .filter((r) => r.qty > 0)
+                              .map((r) => `${r.qty} × ${r.id}`)
+                              .join(', ')}
                           </span>
-                        ) : (
-                          <span>-{activeCompany.baseRawCostPerUnit.toFixed(3)} BTC</span>
-                        )
+                        </span>
+                      ) : (
+                        <span>0.000 BTC (raw material)</span>
                       )}
                     </strong>
                   </div>
@@ -1972,6 +1980,9 @@ export default function CompanyPortfolio({
                       {activeCompany.baseUnits.toFixed(1)} units/day (+{activeCompany.baseNetProfit.toFixed(2)} BTC/day net)
                     </strong>
                   </div>
+                  <p className="px-2 text-[10px] leading-snug text-slate-400 font-sans">
+                    The game figure values the employees&apos; PP only. The engine adds items, but the in-game estimate leaves it out.
+                  </p>
                 </div>
               </div>
 

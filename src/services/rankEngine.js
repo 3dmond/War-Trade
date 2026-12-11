@@ -342,11 +342,15 @@ export function buildRankings(snapshot, filters = {}) {
   const workers = filterWorkers(snapshotWorkers(snapshot), filters);
   const companies = snapshotCompanies(snapshot);
 
+  // The citizen board shows the top 30. A country with fewer than 50 citizens
+  // shows every citizen instead, so the small countries are not cut too short.
+  const citizenLimit = players.length < 50 ? players.length : 30;
+  const rankCitizens = (rows) => rows.slice(0, citizenLimit).map((row, i) => ({ ...row, rank: i + 1 }));
   const rank = (rows) => rows.slice(0, 30).map((row, i) => ({ ...row, rank: i + 1 }));
 
   return {
-    playerProduction: rank(players.slice().sort(byDesc('dailyPp'))),
-    playerProfit: rank(players.slice().sort(byDesc('dailyProfit'))),
+    playerProduction: rankCitizens(players.slice().sort(byDesc('dailyPp'))),
+    playerProfit: rankCitizens(players.slice().sort(byDesc('dailyProfit'))),
     workerProduction: rank(workers.slice().sort(byDesc('dailyPp'))),
     workerProfit: rank(workers.slice().sort(byDesc('dailyProfit'))),
     companyProfit: rank(companies.slice().sort(byDesc('dailyProfit'))),

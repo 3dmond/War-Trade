@@ -656,7 +656,7 @@ export function getItemValuePerPp(itemCode) {
   return BASELINE_PP_RATES[normCode] || BASELINE_PP_RATES[itemCode] || 0.09566;
 }
 
-export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrides = {}, hasBothRawAndFinished = false) {
+export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrides = {}, hasBothRawAndFinished = false, ppMoney = {}) {
   const id = comp.id || comp._id;
   const recipe = comp.recipe || RECIPES.find(r => r.id === comp.itemCode) || { pp: 1, type: 'raw', inputs: [] };
   const spotPrice = prices[comp.itemCode] || 1.0;
@@ -667,8 +667,12 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
 
   const disabled = isCompanyDisabled(comp);
 
-  // In-game dynamic commodity rate per PP (authoritative game-engine baseline)
-  const ratePerPp = getItemValuePerPp(comp.itemCode);
+  // The game's own money value of one PP for this item (gameStat.getPpMoneyValueByItem).
+  // It is the number behind the in-game profit estimate, and it already nets out
+  // the raw materials that a processed item uses.
+  const ratePerPp = typeof ppMoney?.[comp.itemCode] === 'number'
+    ? ppMoney[comp.itemCode]
+    : getItemValuePerPp(comp.itemCode);
   const rawList = comp.employees || comp.workers || comp.workersList || comp.employeesList || [];
 
   const employeesList = rawList.map((w, idx) => {
@@ -681,9 +685,7 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
 
     const dailyOutputPp = typeof w.dailyOutputPp === 'number' ? w.dailyOutputPp : (hourlyOutputPp * 24);
     const dailyWage = typeof w.dailyWage === 'number' ? w.dailyWage : (hourlyWage * 24);
-    const dailyProductionValue = typeof w.dailyProductionValue === 'number' && w.ratePerPp === ratePerPp
-      ? w.dailyProductionValue
-      : (dailyOutputPp * ratePerPp);
+    const dailyProductionValue = dailyOutputPp * ratePerPp;
     const dailyProfit = dailyProductionValue - dailyWage;
 
     return {
@@ -733,15 +735,27 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
   const engineProducedDailyPp = effectiveEnginePph * 24;
 
   const companyBaseDailyPp = workersProducedDailyPp;
-  // The company produces with engine hardware and with staff. Count both.
+  // Items produced: the engine hardware plus the staff.
   const companyProducedDailyPp = workersProducedDailyPp + engineProducedDailyPp;
 
-  // Base Production in units per day
-  const baseUnits = recipe.pp > 0 ? (companyProducedDailyPp / recipe.pp) : 0;
+  // The in-game profit estimate values the employees' PP only. The engine PP is
+  // left out of it, so the money figures follow the same rule.
+  const economicsDailyPp = workersProducedDailyPp;
+  const baseUnits = recipe.pp > 0 ? (economicsDailyPp / recipe.pp) : 0;
+
+  // Raw materials that one unit needs, at live market prices. The game value
+  // per PP already nets these out; the rows show the cost itself.
+  const rawInputsBreakdown = (Array.isArray(recipe.inputs) ? recipe.inputs : []).map((i) => ({
+    id: i.id,
+    qty: i.qty || 0,
+    price: typeof prices[i.id] === 'number' ? prices[i.id] : 0
+  }));
+  const unitRawMarketCost = rawInputsBreakdown.reduce((sum, i) => sum + (i.price * i.qty), 0);
+
   const engineDailyRevenue = engineProducedDailyPp * ratePerPp;
-  const grossRevenue = workersDailyRevenue + engineDailyRevenue;
+  const grossRevenue = workersDailyRevenue;
   const dailyLaborExpense = workersDailyWages + managerDailyPay;
-  const dailyRawExpenseTotal = 0;
+  const dailyRawExpenseTotal = unitRawMarketCost * baseUnits;
 
   // Base Net Profit directly reflects live in-game employee generation minus worker wages and manager pay
   const baseNetProfit = grossRevenue - dailyLaborExpense;
@@ -795,7 +809,12 @@ export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrid
     isCompanyDisabled: disabled,
     disabledAt: comp.disabledAt || comp._raw?.disabledAt || null,
     baseLaborCostPerUnit: baseUnits > 0 ? (dailyLaborExpense / baseUnits) : 0,
-    baseRawCostPerUnit: 0,
+    baseRawCostPerUnit: unitRawMarketCost,
+    unitRawMarketCost,
+    rawInputsBreakdown,
+    dailyRawExpenseTotal,
+    ppMoneyRate: ratePerPp,
+    economicsDailyPp,
     baseNetProfitPerUnit: baseUnits > 0 ? (baseNetProfit / baseUnits) : 0,
     netProfitPerUnit: baseUnits > 0 ? (baseNetProfit / baseUnits) : 0,
     baseNetMarginPct,
@@ -816,9 +835,10 @@ export function calculatePortfolioOverview({
   companies = [],
   userSkills = {},
   prices = {},
-  insourceOverrides = {}
+  insourceOverrides = {},
+  ppMoney = {}
 }) {
-  const baseCalculated = companies.map(c => calculateCompanyBaseEconomics(c, prices, insourceOverrides));
+  const baseCalculated = companies.map(c => calculateCompanyBaseEconomics(c, prices, insourceOverrides, false, ppMoney));
   // Active companies only: strictly exclude disabled companies from profit/loss, production, and labor totals
   const activeCompanies = baseCalculated.filter(c => !isCompanyDisabled(c));
 
@@ -827,6 +847,7 @@ export function calculatePortfolioOverview({
   const totalCompanyProducedPp = totalCompanyBasePp;
   const totalBaseProductionUnits = activeCompanies.reduce((sum, c) => sum + (c.baseUnits || 0), 0);
   const totalBaseGrossRevenue = activeCompanies.reduce((sum, c) => sum + (c.grossRevenue || 0), 0);
+  const totalBaseRawExpense = activeCompanies.reduce((sum, c) => sum + (c.dailyRawExpenseTotal || 0), 0);
   const totalWorkerWages = activeCompanies.reduce((sum, c) => sum + (c.workersDailyWages || 0), 0);
   const totalManagerCost = activeCompanies.reduce((sum, c) => sum + (c.managerPay || 0), 0);
   const totalBaseLaborExpense = totalWorkerWages + totalManagerCost;
@@ -857,7 +878,7 @@ export function calculatePortfolioOverview({
       totalRawBaseUnits: activeCompanies.filter(c => c.isRaw).reduce((sum, c) => sum + c.baseUnits, 0),
       totalFinishedBaseUnits: activeCompanies.filter(c => !c.isRaw).reduce((sum, c) => sum + c.baseUnits, 0),
       totalBaseGrossRevenue,
-      totalBaseRawExpense: 0,
+      totalBaseRawExpense,
       totalWorkerWages,
       totalManagerCost,
       totalBaseLaborExpense,

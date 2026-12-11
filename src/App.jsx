@@ -20,6 +20,15 @@ export default function App() {
     } catch {}
     return FALLBACK_PRICES;
   });
+  // The game's own money value of one PP, per item. This is the figure behind
+  // the in-game profit estimate, so every profit in the app uses it.
+  const [ppMoney, setPpMoney] = useState(() => {
+    try {
+      const saved = localStorage.getItem('warera_pp_money');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
   const [orderBook, setOrderBook] = useState({});
   const [isRefreshingPrices, setIsRefreshingPrices] = useState(false);
   const [isLiveConnected, setIsLiveConnected] = useState(false);
@@ -71,6 +80,7 @@ export default function App() {
   }, [prices, orderBook]);
 
   // Refresh live spot prices and order book depth
+  let ppMoneyFetchedAt = 0;
   const refreshPrices = async () => {
     setIsRefreshingPrices(true);
     try {
@@ -89,6 +99,19 @@ export default function App() {
       }
       if (orderBookRes.status === 'fulfilled' && orderBookRes.value && Object.keys(orderBookRes.value).length > 0) {
         setOrderBook(orderBookRes.value);
+      }
+
+      // The game PP value per item changes slowly, so read it once a minute.
+      const now = Date.now();
+      if (!ppMoneyFetchedAt || now - ppMoneyFetchedAt > 60 * 1000) {
+        ppMoneyFetchedAt = now;
+        const pp = await api.getPpMoneyValues();
+        if (pp && Object.keys(pp).length > 0) {
+          setPpMoney(pp);
+          try {
+            localStorage.setItem('warera_pp_money', JSON.stringify(pp));
+          } catch {}
+        }
       }
     } catch (err) {
       console.warn('Could not refresh market data:', err);
@@ -206,6 +229,7 @@ export default function App() {
             <CompanyPortfolio
               dossier={dossier}
               prices={effectivePrices}
+              ppMoney={ppMoney}
               onOpenSyncModal={() => setIsSyncModalOpen(true)}
               onRefreshPrices={refreshPrices}
               onUpdateDossier={handleSyncUser}

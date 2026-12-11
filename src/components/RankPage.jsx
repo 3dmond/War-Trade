@@ -279,23 +279,7 @@ export default function RankPage({ currentUser }) {
     <div className="h-full min-h-0 flex flex-col bg-[#f8fafc]">
       {/* Toolbar */}
       <div className="bg-white border-b border-slate-200/80 px-3 sm:px-5 py-2.5 flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shadow-sm">
-            <Trophy className="w-4 h-4" />
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-black text-slate-900">Country Ranks</div>
-            <div className="text-[10px] text-slate-500 font-mono">
-              {scanning
-                ? progress.phase === 'citizens'
-                  ? `Reading citizens… ${progress.total.toLocaleString()}`
-                  : `Scanning ${progress.done.toLocaleString()} / ${progress.total.toLocaleString()} citizens`
-                : `Live game data · synced ${timeAgo(snapshot?.updatedAt)}`}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 ml-auto flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="relative">
             <select
               value={selectedCountry?.id || ''}
@@ -320,6 +304,14 @@ export default function RankPage({ currentUser }) {
             {scanning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             <span className="hidden sm:inline">{scanning ? 'Syncing' : 'Refresh'}</span>
           </button>
+
+          <span className="text-[10px] text-slate-500 font-mono hidden md:inline">
+            {scanning
+              ? progress.phase === 'citizens'
+                ? `Reading citizens… ${progress.total.toLocaleString()}`
+                : `Scanning ${progress.done.toLocaleString()} / ${progress.total.toLocaleString()} citizens`
+              : `Synced ${timeAgo(snapshot?.updatedAt)}`}
+          </span>
         </div>
       </div>
 
@@ -644,19 +636,6 @@ export default function RankPage({ currentUser }) {
           </div>
         )}
 
-        <div className="mt-4 pb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-400">
-          <span className="font-semibold text-slate-500">Live data sources</span>
-          <a href="https://api2.warera.io/docs/" target="_blank" rel="noreferrer" className="hover:text-slate-700 underline underline-offset-2">
-            WarEra API
-          </a>
-          <a href="https://warera.wiki/en/company" target="_blank" rel="noreferrer" className="hover:text-slate-700 underline underline-offset-2">
-            Company &amp; production wiki
-          </a>
-          <a href="https://warera.wiki/en/production-point" target="_blank" rel="noreferrer" className="hover:text-slate-700 underline underline-offset-2">
-            Production points wiki
-          </a>
-          <span>· separate money-per-PP value per item comes from the game stat API.</span>
-        </div>
       </div>
     </div>
   );

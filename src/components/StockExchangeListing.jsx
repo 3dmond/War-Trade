@@ -188,7 +188,9 @@ export default function StockExchangeListing({
     const sumCompanyManagerExpense = activeCompanies.reduce((sum, c) => sum + (c.managerPay ?? 0), 0);
     const sumCompanyLaborExpense = sumCompanyWorkerExpense + sumCompanyManagerExpense;
     const sumCompanyRawExpense = activeCompanies.reduce((sum, c) => sum + (c.dailyRawExpenseTotal ?? 0), 0);
-    const sumCompanyNetProfit = sumCompanyGrossRevenue - sumCompanyLaborExpense - sumCompanyRawExpense;
+    // The game value per PP already nets out the raw materials, so the profit
+    // is the game figure: gross value minus payroll.
+    const sumCompanyNetProfit = sumCompanyGrossRevenue - sumCompanyLaborExpense;
     const sumCompanyDailyUnits = activeCompanies.reduce((sum, c) => sum + (c.baseUnits ?? 0), 0);
     const sumCompanyProducedPp = activeCompanies.reduce((sum, c) => sum + (c.companyProducedDailyPp ?? 0), 0);
     const sumCompanyBasePp = activeCompanies.reduce((sum, c) => sum + (c.companyBaseDailyPp ?? c.companyProducedDailyPp ?? 0), 0);
