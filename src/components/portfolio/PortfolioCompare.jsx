@@ -187,9 +187,7 @@ const ROWS = [
   { label: 'Level', get: (s) => s.user?.leveling?.level, best: true },
   { label: 'Prestige', get: (s) => s.user?.leveling?.prestigeLevel, best: true },
   { label: 'Skill points spent', get: (s) => s.user?.leveling?.spentSkillPoints },
-  { label: 'Skill points available', get: (s) => s.user?.leveling?.availableSkillPoints },
   { label: 'Total skill points', get: (s) => s.user?.leveling?.totalSkillPoints },
-  { label: 'Mastery points', get: (s) => s.masteryPoints, best: true },
 
   { section: 'War' },
   { label: 'Military rank', get: (s) => s.user?.militaryRank, best: true },
@@ -219,15 +217,6 @@ const ROWS = [
   { label: 'Items', get: (s) => s.wealth.items, format: money, best: true },
   { label: 'Equipment', get: (s) => s.wealth.equipments, format: money, best: true },
   { label: 'Weapons', get: (s) => s.wealth.weapons, format: money, best: true },
-
-  { section: 'Equipment' },
-  { label: 'Weapon', text: (s) => equipText(s.equipment?.weapon) },
-  { label: 'Helmet', text: (s) => equipText(s.equipment?.helmet) },
-  { label: 'Chest', text: (s) => equipText(s.equipment?.chest) },
-  { label: 'Gloves', text: (s) => equipText(s.equipment?.gloves) },
-  { label: 'Pants', text: (s) => equipText(s.equipment?.pants) },
-  { label: 'Boots', text: (s) => equipText(s.equipment?.boots) },
-  { label: 'Ammo', text: (s) => (s.equipment?.ammo ? String(s.equipment.ammo) : 'None') },
 
   { section: 'Portfolio' },
   { label: 'Companies owned', get: (s) => s.companyCount },
