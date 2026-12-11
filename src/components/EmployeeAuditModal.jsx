@@ -2,13 +2,14 @@ import React, { useEffect } from 'react';
 import { X, CheckCircle2, ShieldCheck, Zap, Sparkles, Smile, TrendingUp, AlertTriangle, Users, Wrench } from 'lucide-react';
 import { GoldCoin } from './CompanyPortfolio';
 import { getTraitInfo } from '../data/employeeTraits';
-import { getItemValuePerPp } from '../data/marketMath';
+import { getWorkerRatePerPp } from '../data/marketMath';
 import { getCompanyTheme } from '../data/companyThemes';
 
 export default function EmployeeAuditModal({
   isOpen = false,
   onClose,
-  worker = null
+  worker = null,
+  ppMoney = {}
 }) {
   // Handle ESC key
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function EmployeeAuditModal({
 
   const itemCode = worker.companyItemCode || worker.estimate?.itemCode || 'steel';
   const theme = getCompanyTheme(itemCode);
-  const ratePerPp = typeof worker.ratePerPp === 'number' ? worker.ratePerPp : getItemValuePerPp(itemCode);
+  const ratePerPp = getWorkerRatePerPp(worker, worker.company, ppMoney);
 
   const hourlyRevenue = Number((hourlyOutputPp * ratePerPp).toFixed(4));
   const dailyRevenue = typeof worker.dailyProductionValue === 'number'

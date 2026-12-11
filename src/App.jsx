@@ -11,6 +11,10 @@ import { RECIPES } from './data/gameData';
 
 const DOSSIER_REFRESH_MS = 30 * 1000;
 
+// The game PP value per item changes slowly, so the background poll reads it
+// once a minute. A manual refresh always reads it.
+let ppMoneyFetchedAt = 0;
+
 export default function App() {
   const [apiToken, setApiToken] = useState(() => api.getToken());
   const [prices, setPrices] = useState(() => {
@@ -79,9 +83,9 @@ export default function App() {
     return map;
   }, [prices, orderBook]);
 
-  // Refresh live spot prices and order book depth
-  let ppMoneyFetchedAt = 0;
-  const refreshPrices = async () => {
+  // Refresh live spot prices and order book depth. force = true always gets
+  // fresh game data (prices, order book and PP values).
+  const refreshPrices = async (force = false) => {
     setIsRefreshingPrices(true);
     try {
       const itemCodes = RECIPES.map(r => r.id);
@@ -101,9 +105,8 @@ export default function App() {
         setOrderBook(orderBookRes.value);
       }
 
-      // The game PP value per item changes slowly, so read it once a minute.
       const now = Date.now();
-      if (!ppMoneyFetchedAt || now - ppMoneyFetchedAt > 60 * 1000) {
+      if (force || !ppMoneyFetchedAt || now - ppMoneyFetchedAt > 60 * 1000) {
         ppMoneyFetchedAt = now;
         const pp = await api.getPpMoneyValues();
         if (pp && Object.keys(pp).length > 0) {
@@ -218,7 +221,7 @@ export default function App() {
             prices={effectivePrices}
             vwapPrices={prices}
             orderBook={orderBook}
-            onRefreshPrices={refreshPrices}
+            onRefreshPrices={() => refreshPrices(true)}
             isRefreshing={isRefreshingPrices}
             initialItemCode={terminalItemCode}
           />
@@ -231,7 +234,7 @@ export default function App() {
               prices={effectivePrices}
               ppMoney={ppMoney}
               onOpenSyncModal={() => setIsSyncModalOpen(true)}
-              onRefreshPrices={refreshPrices}
+              onRefreshPrices={() => refreshPrices(true)}
               onUpdateDossier={handleSyncUser}
               onNavigateToTerminal={handleNavigateToTerminal}
             />

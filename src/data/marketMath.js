@@ -702,6 +702,22 @@ export function getGamePpValue(itemCode, ppMoney = {}) {
   return (value * getItemTotalPp(itemCode) - rawCost) / recipe.pp;
 }
 
+/**
+ * One rate for a worker's PP. Use the game rate when the item value is known,
+ * then the company rate, then the worker rate. This keeps every worker card,
+ * audit modal and breakdown on the same game rate.
+ */
+export function getWorkerRatePerPp(worker, company, ppMoney = {}) {
+  const itemCode = worker?.companyItemCode || worker?.itemCode || company?.itemCode;
+  if (itemCode && ppMoney && typeof ppMoney[itemCode] === 'number') {
+    return getGamePpValue(itemCode, ppMoney);
+  }
+  if (typeof company?.ratePerPp === 'number' && company.ratePerPp > 0) return company.ratePerPp;
+  if (typeof company?.ppMoneyRate === 'number' && company.ppMoneyRate > 0) return company.ppMoneyRate;
+  if (typeof worker?.ratePerPp === 'number' && worker.ratePerPp > 0) return worker.ratePerPp;
+  return getItemValuePerPp(itemCode);
+}
+
 export function calculateCompanyBaseEconomics(comp, prices = {}, insourceOverrides = {}, hasBothRawAndFinished = false, ppMoney = {}) {
   const id = comp.id || comp._id;
   const recipe = comp.recipe || RECIPES.find(r => r.id === comp.itemCode) || { pp: 1, type: 'raw', inputs: [] };

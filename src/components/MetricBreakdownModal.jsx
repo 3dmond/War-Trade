@@ -18,7 +18,7 @@ import {
 import EmployeeAuditModal from './EmployeeAuditModal';
 import { getCompanyTheme } from '../data/companyThemes';
 import { RECIPES } from '../data/gameData';
-import { isCompanyDisabled } from '../data/marketMath';
+import { isCompanyDisabled, getWorkerRatePerPp } from '../data/marketMath';
 
 const RAW_MATERIAL_NAMES = {
   grain: 'Grain',
@@ -115,6 +115,7 @@ export default function MetricBreakdownModal({
   maxHiringSlots = 4,
   prices = {},
   priceChanges24h = {},
+  ppMoney = {},
   onSelectCompany
 }) {
   // Interactive Employee Math Audit expansion & modal state
@@ -177,10 +178,10 @@ export default function MetricBreakdownModal({
           ? w.dailyWage
           : Number((hourlyWage * 24).toFixed(3));
 
-        const MARKET_VALUE_PER_PP = 0.09566;
+        const workerRate = getWorkerRatePerPp(w, comp, ppMoney);
         const dailyProductionValue = typeof w.dailyProductionValue === 'number'
           ? w.dailyProductionValue
-          : Number((dailyProducedPp * MARKET_VALUE_PER_PP).toFixed(3));
+          : Number((dailyProducedPp * workerRate).toFixed(3));
 
         const dailyProfit = typeof w.dailyProfit === 'number'
           ? w.dailyProfit
@@ -232,7 +233,7 @@ export default function MetricBreakdownModal({
       });
     });
     return list;
-  }, [companies, prices]);
+  }, [companies, prices, ppMoney]);
 
   // Flat list of all hired managers
   const allManagers = useMemo(() => {
@@ -1611,7 +1612,7 @@ export default function MetricBreakdownModal({
                         const hourlyWage = w.hourlyWage || 0;
                         const dailyPp = w.dailyOutputPp || (hourlyYield * 24);
                         const dailyWage = w.dailyWage || (hourlyWage * 24);
-                        const dailyRev = w.dailyProductionValue || (dailyPp * 0.09566);
+                        const dailyRev = w.dailyProductionValue || (dailyPp * getWorkerRatePerPp(w, w.company, ppMoney));
                         const dailyNet = w.dailyProfit !== undefined ? w.dailyProfit : (dailyRev - dailyWage);
                         const compBonus = w.companyTotalBonusPct || 0;
                         const theme = getCompanyTheme(w.company || w.companyItemCode || w.itemCode || w.companyName);
@@ -1804,7 +1805,7 @@ export default function MetricBreakdownModal({
                                         </div>
                                         <div className="space-y-1 text-slate-600">
                                           <div className="flex justify-between">
-                                            <span>Gross Revenue (0.09566 BTC/PP):</span>
+                                            <span>Gross Revenue ({getWorkerRatePerPp(w, w.company, ppMoney).toFixed(4)} BTC/PP):</span>
                                             <strong className="text-emerald-700 font-bold">+{dailyRev.toFixed(3)} BTC/d</strong>
                                           </div>
                                           <div className="flex justify-between">
@@ -2859,6 +2860,7 @@ export default function MetricBreakdownModal({
           isOpen={Boolean(inspectedWorker)}
           onClose={() => setInspectedWorker(null)}
           worker={inspectedWorker}
+          ppMoney={ppMoney}
         />
       )}
     </div>

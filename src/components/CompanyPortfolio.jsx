@@ -1250,6 +1250,7 @@ export default function CompanyPortfolio({
           ownerLabor={portfolioOverview?.ownerLabor}
           supplyChainLedger={portfolioOverview?.supplyChainLedger}
           prices={prices}
+          ppMoney={ppMoney}
           priceChanges24h={priceChanges24h}
           onSelectCompany={(compId) => {
             setSelectedCompanyId(compId);
@@ -1277,7 +1278,21 @@ export default function CompanyPortfolio({
                 <ArrowLeft className="w-4 h-4 opacity-80 group-hover:-translate-x-1 transition-transform" />
                 <span>Back to Stock Exchange Listing</span>
               </button>
-              
+
+              {/* Live game data refresh for this facility and the whole portfolio */}
+              {onRefreshPrices && (
+                <button
+                  type="button"
+                  onClick={handleRefreshActiveCompany}
+                  disabled={isRefreshingLive}
+                  className={`flex items-center space-x-1.5 px-3 py-1.5 ${activeTheme.backButton} text-xs font-bold font-mono transition cursor-pointer disabled:opacity-60 disabled:cursor-wait`}
+                  title="Get the latest data from the game now"
+                >
+                  <RotateCw className={`w-4 h-4 ${isRefreshingLive ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">{isRefreshingLive ? 'Refreshing' : 'Refresh'}</span>
+                </button>
+              )}
+
               <div className="hidden sm:flex items-center space-x-2 text-xs text-slate-400 font-mono">
                 <span>/</span>
                 <span className="font-bold text-slate-900 font-sans flex items-center gap-1">
@@ -1880,6 +1895,7 @@ export default function CompanyPortfolio({
                       company={activeCompany}
                       portfolioWorkers={allPortfolioWorkers}
                       portfolioCompanies={analyzedCompanies}
+                      ppMoney={ppMoney}
                       onSelectCompany={(compId) => setSelectedCompanyId(compId)}
                       activeWorkerIdx={validWorkerIdx}
                       onWorkerChange={(newIdx) => setActiveWorkerIdx(newIdx)}
@@ -1891,6 +1907,7 @@ export default function CompanyPortfolio({
                       key={currentWorker.userId || currentWorker.id || validWorkerIdx}
                       worker={currentWorker}
                       company={activeCompany}
+                      ppMoney={ppMoney}
                       className="animate-in fade-in duration-300"
                     />
                   </>

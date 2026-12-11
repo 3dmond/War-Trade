@@ -19,6 +19,7 @@ export default function WorkforceFifaCarousel({
   portfolioWorkers = [],
   portfolioCompanies = [],
   onSelectCompany,
+  ppMoney = {},
   activeWorkerIdx = 0,
   onWorkerChange,
   activeTheme
@@ -267,6 +268,7 @@ export default function WorkforceFifaCarousel({
                   portfolioWorkers={portfolioWorkers}
                   portfolioCompanies={portfolioCompanies}
                   onSelectCompany={onSelectCompany}
+                  ppMoney={ppMoney}
                 />
 
                 {/* Center card click hint (mobile & desktop) */}
@@ -381,6 +383,7 @@ export default function WorkforceFifaCarousel({
               company={company}
               portfolioWorkers={portfolioWorkers}
               portfolioCompanies={portfolioCompanies}
+              ppMoney={ppMoney}
               onSelectCompany={(compId) => {
                 setPopupWorker(null);
                 onSelectCompany?.(compId);

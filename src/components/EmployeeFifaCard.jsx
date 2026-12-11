@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { resolveCountry, getCountryFlag, getCountryName } from '../data/wareraCountries';
 import { getTraitInfo } from '../data/employeeTraits';
-import { getItemValuePerPp, getWorkerIndividualBonusBreakdown } from '../data/marketMath';
+import { getWorkerRatePerPp, getWorkerIndividualBonusBreakdown } from '../data/marketMath';
 import { getCountryFlagTheme } from '../data/countryFlagColors';
 
 /**
@@ -262,6 +262,7 @@ export default function EmployeeFifaCard({
   portfolioWorkers = [],
   portfolioCompanies = [],
   onSelectCompany,
+  ppMoney = {},
   className = ''
 }) {
   const [expandedStat, setExpandedStat] = useState(null);
@@ -302,9 +303,7 @@ export default function EmployeeFifaCard({
 
   // Commodity Net Value & Rate per PP
   const itemCode = worker.companyItemCode || worker.estimate?.itemCode || company?.itemCode || 'heavyAmmo';
-  const ratePerPp = typeof worker.ratePerPp === 'number' 
-    ? worker.ratePerPp 
-    : (typeof company?.spotPrice === 'number' && company?.recipePp ? company.spotPrice / company.recipePp : getItemValuePerPp(itemCode));
+  const ratePerPp = getWorkerRatePerPp(worker, company, ppMoney);
 
   // Tool Item & Hardware Details
   const toolItem = worker.toolItem || worker.tool || worker._raw?.toolItem || null;
@@ -1141,6 +1140,7 @@ export function EmployeeFifaCardMini({
 export function EmployeeProductionBreakdown({
   worker,
   company,
+  ppMoney = {},
   className = ''
 }) {
   const [expandedMetric, setExpandedMetric] = useState(null);
@@ -1171,9 +1171,7 @@ export function EmployeeProductionBreakdown({
 
   // Pricing & Revenue
   const itemCode = worker.companyItemCode || worker.estimate?.itemCode || company?.itemCode || 'heavyAmmo';
-  const ratePerPp = typeof worker.ratePerPp === 'number' 
-    ? worker.ratePerPp 
-    : (typeof company?.spotPrice === 'number' && company?.recipePp ? company.spotPrice / company.recipePp : getItemValuePerPp(itemCode));
+  const ratePerPp = getWorkerRatePerPp(worker, company, ppMoney);
 
   const hourlyRevenue = Number((hourlyOutputPp * ratePerPp).toFixed(4));
   const dailyRevenue = typeof worker.dailyProductionValue === 'number'
