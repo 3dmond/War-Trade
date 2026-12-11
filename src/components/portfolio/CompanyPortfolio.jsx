@@ -597,7 +597,7 @@ export default function CompanyPortfolio({
   // Load companies
   const [companies, setCompanies] = useState(() => {
     if (userCompanies.length > 0) {
-      return userCompanies.map((c, i) => mapCompanyFromDossier(c, i, user));
+      return userCompanies.map((c, i) => mapCompanyFromDossier(c, i, user, ppMoney));
     }
     return DEFAULT_COMPANIES;
   });
@@ -1126,7 +1126,8 @@ export default function CompanyPortfolio({
       if (user?._id) {
         const freshDossier = await api.resolveUserFull(user._id);
         if (freshDossier?.companies && freshDossier.companies.length > 0) {
-          const mapped = freshDossier.companies.map((c, i) => mapCompanyFromDossier(c, i, freshDossier.user));
+          const ppMoney = await api.getPpMoneyCached();
+          const mapped = freshDossier.companies.map((c, i) => mapCompanyFromDossier(c, i, freshDossier.user, ppMoney));
           setCompanies(mapped);
           if (onUpdateDossier) {
             onUpdateDossier(freshDossier);
@@ -1137,7 +1138,8 @@ export default function CompanyPortfolio({
         if (targetId && /^[a-f\d]{24}$/i.test(targetId)) {
           const fresh = await api.getCompanyFull(targetId, user);
           if (fresh) {
-            const mapped = mapCompanyFromDossier(fresh, 0, user);
+            const ppMoney = await api.getPpMoneyCached();
+            const mapped = mapCompanyFromDossier(fresh, 0, user, ppMoney);
             setCompanies(prev => prev.map(c => (c.id === targetId || c._id === targetId) ? mapped : c));
           }
         }

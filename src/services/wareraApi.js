@@ -1,5 +1,5 @@
 // WarEra tRPC API Client — updated for v0.27+ employee system
-import { getItemValuePerPp } from '../data/marketMath.js';
+import { getItemValuePerPp, getGamePpValue } from '../data/marketMath.js';
 import { resolveCountry, registerCountry, getCountryFlag, getCountryName } from '../data/wareraCountries.js';
 
 const DEFAULT_TOKEN = 'wae_7152c6d478d157069e449cf27f377458bafc5133686f8c222252af4b8828f09e';
@@ -364,6 +364,16 @@ export class WarEraService {
     }
   }
 
+  async getPpMoneyCached() {
+    const now = Date.now();
+    if (this._ppMoneyPromise && (now - (this._ppMoneyAt || 0)) < 300000) {
+      return this._ppMoneyPromise;
+    }
+    this._ppMoneyAt = now;
+    this._ppMoneyPromise = this.getPpMoneyValues();
+    return this._ppMoneyPromise;
+  }
+
   async getCountryById(countryId) {
     if (!countryId) return null;
     const staticResolved = resolveCountry(countryId);
@@ -466,11 +476,13 @@ export class WarEraService {
    * Dynamic in-game conversion based on commodity recipe margins & market spot pricing.
    * Profit = Production Value - Salary
    */
-  enrichEmployees(rawEmployees = [], companyContext = {}, prices = {}) {
+  enrichEmployees(rawEmployees = [], companyContext = {}, prices = {}, ppMoney = {}) {
     if (!Array.isArray(rawEmployees) || rawEmployees.length === 0) return [];
     const itemCode = companyContext.itemCode || 'steel';
     const effectivePrices = (prices && Object.keys(prices).length > 0) ? prices : (this.lastPrices || {});
-    const ratePerPp = getItemValuePerPp(itemCode, effectivePrices);
+    const ratePerPp = (ppMoney && typeof ppMoney[itemCode] === 'number')
+      ? getGamePpValue(itemCode, ppMoney)
+      : getItemValuePerPp(itemCode, effectivePrices);
 
     return rawEmployees.map((e, idx) => {
       const hourlyWage = typeof e.wage === 'number' ? e.wage : (typeof e.estimate?.wage === 'number' ? e.estimate.wage : (typeof e.salary === 'number' ? e.salary : 0));
@@ -608,6 +620,7 @@ export class WarEraService {
         (Array.isArray(rawEmployees) && rawEmployees.some(e => e.companyDisabled === true || e._raw?.companyDisabled === true))
       );
 
+      const ppMoney = await this.getPpMoneyCached();
       const employees = this.enrichEmployees(
         rawEmployees, 
         { 
@@ -618,7 +631,8 @@ export class WarEraService {
           isDisabled: isCompanyDocDisabled,
           disabledAt: comp.disabledAt || null
         }, 
-        this.lastPrices || {}
+        this.lastPrices || {},
+        ppMoney
       );
 
       let owner = ownerUser;
@@ -759,6 +773,7 @@ export class WarEraService {
       if (allIds.length === 0) return [];
 
       const companies = [];
+      const ppMoney = await this.getPpMoneyCached();
       const batchSize = 6;
       for (let i = 0; i < allIds.length; i += batchSize) {
         const batch = await Promise.all(
@@ -773,7 +788,8 @@ export class WarEraService {
               const employees = this.enrichEmployees(
                 Array.isArray(rawEmployees) ? rawEmployees : [],
                 { id: companyId, name: comp.name, itemCode: comp.itemCode },
-                this.lastPrices || {}
+                this.lastPrices || {},
+                ppMoney
               );
               return {
                 _id: comp._id || companyId,

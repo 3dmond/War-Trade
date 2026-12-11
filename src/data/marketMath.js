@@ -943,7 +943,7 @@ export function calculatePortfolioOverview({
 }
 
 // Maps raw WarEra API company documents into reactive portfolio state (v0.27+)
-export function mapCompanyFromDossier(c, i = 0, user = null) {
+export function mapCompanyFromDossier(c, i = 0, user = null, ppMoney = {}) {
   const id = c._id || c.id || `c-${i}`;
   const engineLvl = c.activeUpgradeLevels?.automatedEngine || c.engineLevel || 1;
   const storageLvl = c.activeUpgradeLevels?.storage || c.storageLevel || 1;
@@ -956,7 +956,9 @@ export function mapCompanyFromDossier(c, i = 0, user = null) {
   const ownerAvatarUrl = c.ownerAvatarUrl || user?.avatarUrl;
 
   const rawEmployees = c.employees || c.workers || [];
-  const ratePerPp = getItemValuePerPp(c.itemCode);
+  const ratePerPp = (ppMoney && typeof ppMoney[c.itemCode] === 'number')
+    ? getGamePpValue(c.itemCode, ppMoney)
+    : getItemValuePerPp(c.itemCode);
   const employees = rawEmployees.map((w, wIdx) => {
     const hourlyOutputPp = typeof w.hourlyOutputPp === 'number'
       ? w.hourlyOutputPp
