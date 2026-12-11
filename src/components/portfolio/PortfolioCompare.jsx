@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRightLeft, Crown, Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
+import { Crown, Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { getCountryFlag, resolveCountry } from '../../data/wareraCountries';
-import { clearPlayerCache, loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
+import { loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
 
 function num(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -236,20 +236,6 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
     setSelfDossier(currentDossier || (currentUser ? { user: currentUser } : null));
   }, [currentDossier, currentUser]);
   const [extras, setExtras] = useState([{ key: 'b', dossier: null, loading: false, error: '' }]);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const refreshAll = async () => {
-    if (!currentUser?._id) return;
-    setRefreshing(true);
-    clearPlayerCache();
-    try {
-      const freshSelf = await loadPlayerDossier(currentUser._id, true);
-      setSelfDossier(freshSelf);
-      setExtras((prev) => prev.map((slot) => ({ ...slot, dossier: null, error: '' })));
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const summaries = useMemo(() => {
     const self = selfDossier ? summarizePlayer(selfDossier, ppMoney) : null;

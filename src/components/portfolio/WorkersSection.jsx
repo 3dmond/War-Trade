@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Users, Zap, Coins, TrendingUp, ArrowDown, ArrowUp, Smile, Hammer,
-  Search, X, AlertTriangle, Clock, GraduationCap, ChevronDown, ChevronUp
+  X, AlertTriangle, Clock, GraduationCap
 } from 'lucide-react';
 import { getTraitInfo } from '../../data/employeeTraits';
 import { getCountryFlag } from '../../data/wareraCountries';
