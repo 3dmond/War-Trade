@@ -1250,7 +1250,7 @@ export default function CompanyPortfolio({
       )}
 
       {section === 'compare' ? (
-        <PortfolioCompare currentUser={user} />
+        <PortfolioCompare currentUser={user} currentDossier={dossier} ppMoney={ppMoney} />
       ) : section === 'workers' ? (
         <WorkersSection companies={analyzedCompanies} />
       ) : viewMode === 'listing' ? (
