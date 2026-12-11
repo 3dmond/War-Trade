@@ -16,10 +16,7 @@ import {
   Building2,
   Cpu,
   Coins,
-  MapPin,
-  Maximize2,
-  Minimize2,
-  X
+  MapPin
 } from 'lucide-react';
 import ItemIcon from '../common/ItemIcon';
 import MetricBreakdownModal from './MetricBreakdownModal';
