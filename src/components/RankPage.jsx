@@ -5,7 +5,6 @@ import {
   Zap,
   Coins,
   Users,
-  TrendingUp,
   Building2,
   Loader2
 } from 'lucide-react';
@@ -45,24 +44,14 @@ const BOARDS = [
     unit: 'per day'
   },
   {
-    id: 'workerProduction',
-    label: 'Top Workers',
+    id: 'workers',
+    label: 'Workers',
     short: 'Workers',
-    caption: 'Workers in citizens\u2019 companies that produce the most per day.',
+    caption: 'Workers in citizens\u2019 companies. Sort by production or by the money they earn their owner.',
     icon: Users,
     type: 'worker',
     metricKey: 'production',
     unit: 'PP/day'
-  },
-  {
-    id: 'workerProfit',
-    label: 'Top Earners',
-    short: 'Earners',
-    caption: 'Workers that earn their owner the most money per day (after their wage).',
-    icon: TrendingUp,
-    type: 'worker',
-    metricKey: 'profit',
-    unit: 'per day'
   },
   {
     id: 'companyProfit',
@@ -109,6 +98,38 @@ function initials(name) {
   return (name || '?').replace(/[^a-zA-Z0-9]/g, '').charAt(0).toUpperCase() || '?';
 }
 
+// Money: green when it grows, red when it falls, blue when it is zero.
+function moneyTone(value) {
+  const v = typeof value === 'number' ? value : 0;
+  if (v > 0) return 'text-emerald-700';
+  if (v < 0) return 'text-rose-600';
+  return 'text-blue-600';
+}
+
+// A whole-row tint for a rank move. Light, so the text stays easy to read.
+function rowTone(previous, rank) {
+  if (!previous || previous === rank) return '';
+  return previous > rank ? 'bg-emerald-50/70' : 'bg-rose-50/70';
+}
+
+function Avatar({ src, name, size = 'w-7 h-7' }) {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        className={`${size} rounded-full object-cover shrink-0 border border-slate-200 bg-slate-100`}
+      />
+    );
+  }
+  return (
+    <div className={`${size} rounded-full bg-slate-900 text-white flex items-center justify-center text-[10px] font-black shrink-0`}>
+      {initials(name)}
+    </div>
+  );
+}
+
 function RankBadge({ rank }) {
   const base = 'inline-flex items-center justify-center w-7 h-7 rounded-lg text-[11px] font-black font-mono border';
   if (rank === 1) return <span className={`${base} bg-amber-100 text-amber-800 border-amber-300`}>1</span>;
@@ -148,6 +169,8 @@ export default function RankPage({ currentUser }) {
   const [countries, setCountries] = useState([]);
   const [countryId, setCountryId] = useState(null);
   const [boardId, setBoardId] = useState('playerProduction');
+  // One workers board, two sort filters. The same two columns stay on screen.
+  const [workerMetric, setWorkerMetric] = useState('production');
   const [filters, setFilters] = useState({
     age: 'all',
     customMin: '',
@@ -219,8 +242,12 @@ export default function RankPage({ currentUser }) {
   };
 
   const board = BOARDS.find((b) => b.id === boardId) || BOARDS[0];
-  const rankings = useMemo(() => buildRankings(snapshot, filters), [snapshot, filters]);
-  const rows = rankings[boardId] || [];
+  const rankings = useMemo(
+    () => buildRankings(snapshot, filters, workerMetric),
+    [snapshot, filters, workerMetric]
+  );
+  const rows = board.type === 'worker' ? (rankings.workerRows || []) : (rankings[boardId] || []);
+  const metricKey = board.type === 'worker' ? workerMetric : board.metricKey;
 
   const allWorkers = useMemo(
     () => (snapshot ? filterWorkers(snapshotWorkers(snapshot), filters) : []),
@@ -263,14 +290,17 @@ export default function RankPage({ currentUser }) {
         companyIds.add(row.id);
       } else {
         playerIds.add(row.id);
+        if (row.bestCompanyPpId) companyIds.add(row.bestCompanyPpId);
+        if (row.bestCompanyProfitId) companyIds.add(row.bestCompanyProfitId);
       }
     });
     ensureNames(selectedCountry.id, { players: [...playerIds], companies: [...companyIds] });
-  }, [snapshot, board.id, selectedCountry?.id]);
+  }, [snapshot, board.id, selectedCountry?.id, rows]);
 
   const playerName = (id) => names[`p:${id}`] || '…';
+  const playerAvatar = (id) => names[`pa:${id}`] || '';
   const companyName = (id) => names[`c:${id}`] || '…';
-  const previousRank = (id) => previousRanks?.[board.type]?.[board.metricKey]?.[id] || null;
+  const previousRank = (id) => previousRanks?.[board.type]?.[metricKey]?.[id] || null;
 
   const progressPct = progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
   const workerBoard = board.type === 'worker';
@@ -337,7 +367,7 @@ export default function RankPage({ currentUser }) {
         <span>Companies <b className="text-slate-900">{totals.companies.toLocaleString()}</b></span>
         <span>
           Country profit/day{' '}
-          <b className={totals.profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}>{money(totals.profit)}</b>
+          <b className={moneyTone(totals.profit)}>{money(totals.profit)}</b>
         </span>
         <span className="ml-auto flex items-center gap-1.5">
           <span className={`w-1.5 h-1.5 rounded-full ${scanning ? 'bg-emerald-500 animate-pulse' : 'bg-emerald-500'}`} />
@@ -368,13 +398,35 @@ export default function RankPage({ currentUser }) {
           })}
         </div>
         <div className="text-[11px] text-slate-500 pb-2">
-          {board.caption} Top 30 only. Arrows show the move since the previous scan.
+          {workerBoard
+            ? `Workers in citizens\u2019 companies, sorted by ${workerMetric === 'profit' ? 'the money they earn their owner' : 'production'}.`
+            : board.caption} Top 30 only. Arrows show the move since the previous scan; green rows moved up, red rows moved down.
         </div>
       </div>
 
       {/* Worker filters */}
       {workerBoard && (
         <div className="px-3 sm:px-5 pb-2 flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setWorkerMetric('production')}
+              className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                workerMetric === 'production' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Sort by production
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkerMetric('profit')}
+              className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                workerMetric === 'profit' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Sort by profit
+            </button>
+          </div>
           <div className="flex items-center gap-1.5">
             <span className="text-slate-500 font-semibold">Age</span>
             <select
@@ -476,16 +528,15 @@ export default function RankPage({ currentUser }) {
                     <tr>
                       <th className="text-left px-3 py-2.5 w-14">Rank</th>
                       <th className="text-left px-3 py-2.5">Citizen</th>
-                      <th className="text-right px-3 py-2.5">Companies</th>
-                      <th className="text-right px-3 py-2.5">Workers</th>
-                      <th className="text-right px-3 py-2.5">Production / day</th>
-                      <th className="text-right px-3 py-2.5">Profit / day</th>
-                      <th className="text-right px-3 py-2.5">Best company</th>
+                      <th className="text-right px-3 py-2.5">{board.metricKey === 'production' ? 'Production / day' : 'Profit / day'}</th>
+                      <th className="text-right px-3 py-2.5">
+                        Best company ({board.metricKey === 'production' ? 'production' : 'profit'})
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
-                      <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70">
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -494,9 +545,7 @@ export default function RankPage({ currentUser }) {
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-[10px] font-black shrink-0">
-                              {initials(playerName(row.id))}
-                            </div>
+                            <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
                             <div className="min-w-0">
                               <div className="font-bold text-slate-900 truncate max-w-[170px]">
                                 {playerName(row.id)}
@@ -508,14 +557,26 @@ export default function RankPage({ currentUser }) {
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 py-2 text-right font-mono">{row.companyCount}</td>
-                        <td className="px-3 py-2 text-right font-mono">{row.workerCount}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{pp(row.dailyPp)}</td>
-                        <td className={`px-3 py-2 text-right font-mono font-bold ${row.dailyProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
-                          {money(row.dailyProfit)}
+                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
+                          {board.metricKey === 'production'
+                            ? `${pp(row.dailyPp)} PP`
+                            : <span className={moneyTone(row.dailyProfit)}>{money(row.dailyProfit)}</span>}
                         </td>
                         <td className="px-3 py-2 text-right font-mono">
-                          {row.bestCompanyProfit > 0 ? money(row.bestCompanyProfit) : '—'}
+                          {(() => {
+                            const isPp = board.metricKey === 'production';
+                            const id = isPp ? row.bestCompanyPpId : row.bestCompanyProfitId;
+                            const value = isPp ? row.bestCompanyPp : row.bestCompanyProfit;
+                            if (!id) return <span className="text-slate-300">—</span>;
+                            return (
+                              <div className="flex flex-col items-end leading-tight">
+                                <span className="truncate max-w-[150px] text-slate-700">{companyName(id)}</span>
+                                <span className={`text-[10px] font-bold ${isPp ? 'text-slate-500' : moneyTone(value)}`}>
+                                  {isPp ? `${pp(value)} PP` : money(value)}
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </td>
                       </tr>
                     ))}
@@ -531,14 +592,18 @@ export default function RankPage({ currentUser }) {
                       <th className="text-left px-3 py-2.5">Worker</th>
                       <th className="text-left px-3 py-2.5">Owner</th>
                       <th className="text-left px-3 py-2.5">Company</th>
-                      <th className="text-right px-3 py-2.5">Production / day</th>
+                      <th className="text-right px-3 py-2.5">
+                        Production / day {workerMetric === 'production' && <span className="text-slate-900">↓</span>}
+                      </th>
                       <th className="text-right px-3 py-2.5">Wage / day</th>
-                      <th className="text-right px-3 py-2.5">Earns owner / day</th>
+                      <th className="text-right px-3 py-2.5">
+                        Earns owner / day {workerMetric === 'profit' && <span className="text-slate-900">↓</span>}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
-                      <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70">
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -562,7 +627,10 @@ export default function RankPage({ currentUser }) {
                           </div>
                         </td>
                         <td className="px-3 py-2 text-slate-700">
-                          <div className="truncate max-w-[150px]">{playerName(row.ownerId)}</div>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Avatar src={playerAvatar(row.ownerId)} name={playerName(row.ownerId)} size="w-5 h-5" />
+                            <span className="truncate max-w-[140px]">{playerName(row.ownerId)}</span>
+                          </div>
                         </td>
                         <td className="px-3 py-2">
                           <div className="text-slate-700 truncate max-w-[160px]">{companyName(row.companyId)}</div>
@@ -570,7 +638,7 @@ export default function RankPage({ currentUser }) {
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{pp(row.dailyPp)}</td>
                         <td className="px-3 py-2 text-right font-mono text-slate-600">{money(row.dailyWage)}</td>
-                        <td className={`px-3 py-2 text-right font-mono font-bold ${row.dailyProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        <td className={`px-3 py-2 text-right font-mono font-bold ${moneyTone(row.dailyProfit)}`}>
                           {money(row.dailyProfit)}
                         </td>
                       </tr>
@@ -597,7 +665,7 @@ export default function RankPage({ currentUser }) {
                   </thead>
                   <tbody>
                     {rows.map((row) => (
-                      <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70">
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -607,8 +675,11 @@ export default function RankPage({ currentUser }) {
                         <td className="px-3 py-2 font-bold text-slate-900">
                           <div className="truncate max-w-[200px]">{companyName(row.id)}</div>
                         </td>
-                        <td className="px-3 py-2 text-slate-700 truncate max-w-[150px]">
-                          {playerName(row.ownerId)}
+                        <td className="px-3 py-2 text-slate-700">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Avatar src={playerAvatar(row.ownerId)} name={playerName(row.ownerId)} size="w-5 h-5" />
+                            <span className="truncate max-w-[140px]">{playerName(row.ownerId)}</span>
+                          </div>
                         </td>
                         <td className="px-3 py-2 text-slate-600">{ITEM_NAMES[row.itemCode] || row.itemCode || '—'}</td>
                         <td className="px-3 py-2 text-right font-mono">{row.workerCount}</td>
@@ -616,11 +687,11 @@ export default function RankPage({ currentUser }) {
                         <td className="px-3 py-2 text-right font-mono text-slate-600">
                           {row.managerDailyPay > 0 ? money(row.managerDailyPay) : '—'}
                         </td>
-                        <td className={`px-3 py-2 text-right font-mono font-bold ${row.dailyProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                        <td className={`px-3 py-2 text-right font-mono font-bold ${moneyTone(row.dailyProfit)}`}>
                           {money(row.dailyProfit)}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-500">{money(row.dailyProfit * 7)}</td>
-                        <td className="px-3 py-2 text-right font-mono text-slate-500">{money(row.dailyProfit * 30)}</td>
+                        <td className={`px-3 py-2 text-right font-mono ${moneyTone(row.dailyProfit * 7)}`}>{money(row.dailyProfit * 7)}</td>
+                        <td className={`px-3 py-2 text-right font-mono ${moneyTone(row.dailyProfit * 30)}`}>{money(row.dailyProfit * 30)}</td>
                       </tr>
                     ))}
                   </tbody>

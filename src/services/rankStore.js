@@ -162,9 +162,15 @@ async function drainNames(state, countryId) {
         continue;
       }
       rows.forEach((row, i) => {
-        const name = kind === 'p' ? row?.data?.username : row?.data?.name;
         const id = chunk[i];
-        if (name) state.names[`${kind}:${id}`] = name;
+        if (kind === 'p') {
+          const name = row?.data?.username;
+          if (name) state.names[`p:${id}`] = name;
+          // The thumbnail photo. An empty string marks "asked, no photo".
+          state.names[`pa:${id}`] = row?.data?.avatarUrl || '';
+        } else if (row?.data?.name) {
+          state.names[`c:${id}`] = row.data.name;
+        }
         state.pending.delete(`${kind}:${id}`);
       });
       await writeRankMeta(metaKey(countryId, 'names'), state.names);
@@ -210,8 +216,13 @@ export function ensureNames(countryId, { players = [], companies = [] } = {}) {
   if (!countryId) return;
   const state = getState(countryId);
   const add = (kind, ids) => ids.forEach((id) => {
+    if (!id) return;
     const key = `${kind}:${id}`;
-    if (!id || state.names[key] || state.pending.has(key)) return;
+    // A player needs both a name and a photo, so ask again if the photo is
+    // still missing from an older saved name list.
+    const hasPhoto = kind !== 'p' || state.names[`pa:${id}`] !== undefined;
+    if (state.names[key] && hasPhoto) return;
+    if (state.pending.has(key)) return;
     state.pending.add(key);
     state.queue[kind].push(id);
   });

@@ -334,11 +334,23 @@ export function snapshotCompanies(snapshot) {
 }
 
 /** Top 30 for every board, ready for display. */
-export function buildRankings(snapshot, filters = {}) {
-  const players = snapshotPlayers(snapshot).map((p) => ({
-    ...p,
-    bestCompanyProfit: (p.companies || []).reduce((max, c) => Math.max(max, c.dailyProfit || 0), 0)
-  }));
+export function buildRankings(snapshot, filters = {}, workerMetric = 'production') {
+  const players = snapshotPlayers(snapshot).map((p) => {
+    const companies = p.companies || [];
+    const bestProfit = companies.reduce((best, c) => (
+      !best || (c.dailyProfit || 0) > (best.dailyProfit || 0) ? c : best
+    ), null);
+    const bestPp = companies.reduce((best, c) => (
+      !best || (c.dailyPp || 0) > (best.dailyPp || 0) ? c : best
+    ), null);
+    return {
+      ...p,
+      bestCompanyProfit: bestProfit?.dailyProfit || 0,
+      bestCompanyProfitId: bestProfit?.id || null,
+      bestCompanyPp: bestPp?.dailyPp || 0,
+      bestCompanyPpId: bestPp?.id || null
+    };
+  });
   const workers = filterWorkers(snapshotWorkers(snapshot), filters);
   const companies = snapshotCompanies(snapshot);
 
@@ -348,9 +360,14 @@ export function buildRankings(snapshot, filters = {}) {
   const rankCitizens = (rows) => rows.slice(0, citizenLimit).map((row, i) => ({ ...row, rank: i + 1 }));
   const rank = (rows) => rows.slice(0, 30).map((row, i) => ({ ...row, rank: i + 1 }));
 
+  const workerRows = rank(workers.slice().sort(byDesc(workerMetric === 'profit' ? 'dailyProfit' : 'dailyPp')));
+
   return {
     playerProduction: rankCitizens(players.slice().sort(byDesc('dailyPp'))),
     playerProfit: rankCitizens(players.slice().sort(byDesc('dailyProfit'))),
+    // One workers board. The sort key follows the chosen filter, and both
+    // production and profit stay in every row.
+    workerRows,
     workerProduction: rank(workers.slice().sort(byDesc('dailyPp'))),
     workerProfit: rank(workers.slice().sort(byDesc('dailyProfit'))),
     companyProfit: rank(companies.slice().sort(byDesc('dailyProfit'))),
