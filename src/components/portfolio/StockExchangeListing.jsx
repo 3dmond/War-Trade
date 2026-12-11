@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
-  RotateCw, 
   ChevronRight, 
   CheckCircle2,
   Users,
@@ -839,19 +838,6 @@ export default function StockExchangeListing({
               <span>↔ Scroll table for metrics</span>
             </div>
 
-            {/* Live game refresh: prices, PP values and portfolio data */}
-            {onRefreshLive && (
-              <button
-                type="button"
-                onClick={onRefreshLive}
-                disabled={isRefreshingLive}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-bold bg-white hover:bg-slate-100 disabled:opacity-60 disabled:cursor-wait border border-slate-300 text-slate-700 rounded-lg transition shadow-2xs active:scale-95 cursor-pointer"
-                title="Get the latest data from the game now"
-              >
-                <RotateCw className={`w-3.5 h-3.5 text-emerald-600 ${isRefreshingLive ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{isRefreshingLive ? 'Refreshing' : 'Refresh'}</span>
-              </button>
-            )}
 
           </div>
         </div>

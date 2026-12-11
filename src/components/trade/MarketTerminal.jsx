@@ -4,7 +4,6 @@ import {
   ArrowUpRight, 
   ArrowDownRight, 
   SlidersHorizontal, 
-  RefreshCw, 
   TrendingUp, 
   TrendingDown, 
   ChevronRight, 
@@ -162,15 +161,7 @@ export default function MarketTerminal({
               <span className="text-zinc-500">TAX:</span>
               <span className="text-amber-300 font-bold">{marketTaxRate}%</span>
             </div>
-            <button
-              onClick={onRefreshPrices}
-              disabled={isRefreshing}
-              className="flex items-center space-x-1 text-zinc-400 hover:text-amber-400 transition"
-              title="Refresh spot prices"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-amber-400' : ''}`} />
-              <span className="hidden sm:inline">REFRESH</span>
-            </button>
+
           </div>
         </div>
 

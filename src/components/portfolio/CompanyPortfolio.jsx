@@ -3,7 +3,6 @@ import {
   Plus, 
   Minus,
   RotateCcw, 
-  RotateCw,
   MapPin, 
   Clock, 
   ShieldCheck, 
@@ -1293,19 +1292,6 @@ export default function CompanyPortfolio({
                 <span>Back to Stock Exchange Listing</span>
               </button>
 
-              {/* Live game data refresh for this facility and the whole portfolio */}
-              {onRefreshPrices && (
-                <button
-                  type="button"
-                  onClick={handleRefreshActiveCompany}
-                  disabled={isRefreshingLive}
-                  className={`flex items-center space-x-1.5 px-3 py-1.5 ${activeTheme.backButton} text-xs font-bold font-mono transition cursor-pointer disabled:opacity-60 disabled:cursor-wait`}
-                  title="Get the latest data from the game now"
-                >
-                  <RotateCw className={`w-4 h-4 ${isRefreshingLive ? 'animate-spin' : ''}`} />
-                  <span className="hidden sm:inline">{isRefreshingLive ? 'Refreshing' : 'Refresh'}</span>
-                </button>
-              )}
 
               <div className="hidden sm:flex items-center space-x-2 text-xs text-slate-400 font-mono">
                 <span>/</span>

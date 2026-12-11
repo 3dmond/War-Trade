@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Trophy,
-  RefreshCw,
   Zap,
   Coins,
   Users,
@@ -17,7 +16,7 @@ import {
   filterWorkers,
   snapshotWorkers
 } from '../../services/rankEngine';
-import { ensureNames, refreshRank, useCountryRank } from '../../services/rankStore';
+import { ensureNames, useCountryRank } from '../../services/rankStore';
 import { getCountryFlag } from '../../data/wareraCountries';
 import { WARERA_COUNTRIES } from '../../data/wareraCountriesData';
 import { RECIPES } from '../../data/gameData';
@@ -321,15 +320,6 @@ export default function RankPage({ currentUser }) {
             </select>
           </div>
 
-          <button
-            onClick={() => refreshRank(scanCountryInfo)}
-            disabled={scanning}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            title="Rescan the live game data now"
-          >
-            {scanning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{scanning ? 'Syncing' : 'Refresh'}</span>
-          </button>
 
           <span className="text-[10px] text-slate-500 font-mono hidden md:inline">
             {scanning
@@ -498,7 +488,7 @@ export default function RankPage({ currentUser }) {
 
         {error && !scanning && (
           <div className="m-4 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs">
-            {error} Try another country or press Refresh.
+            {error} Try another country.
           </div>
         )}
 
