@@ -5,11 +5,6 @@ function num(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-/**
- * One citizen summary for the compare view: skills come from the profile,
- * wealth from the live stats, and output and profit from the company roster.
- * The money per PP uses the same game rate as the rest of the app.
- */
 export function summarizePlayer(dossier, ppMoney = {}) {
   const user = dossier?.user || {};
   const companies = Array.isArray(dossier?.companies) ? dossier.companies : [];
@@ -36,7 +31,7 @@ export function summarizePlayer(dossier, ppMoney = {}) {
     const managerPay = num(company?.managerPay);
     const companyValue = companyPp * rate;
     dailyPp += companyPp;
-    dailyWage += companyWage;
+    dailyWage += companyWage + managerPay;
     dailyValue += companyValue;
     workers += employees.length;
 
@@ -80,19 +75,28 @@ export function skillLevel(skills, key) {
 }
 
 const dossierCache = new Map();
-const CACHE_MS = 60 * 1000;
+const CACHE_MS = 30 * 1000;
 
-/** Load a full dossier for any citizen. Short cache so a re-pick stays fast. */
-export async function loadPlayerDossier(userId) {
+export function clearPlayerCache() {
+  dossierCache.clear();
+}
+
+/** Light dossier: profile plus companies and their staff, without region or equipment lookups. */
+export async function loadPlayerDossier(userId, force = false) {
   if (!userId) return null;
-  const hit = dossierCache.get(userId);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.dossier;
-  const dossier = await api.resolveUserFull(userId);
+  if (!force) {
+    const hit = dossierCache.get(userId);
+    if (hit && Date.now() - hit.at < CACHE_MS) return hit.dossier;
+  }
+  const [user, companies] = await Promise.all([
+    api.getUserById(userId),
+    api.getUserCompaniesLight(userId)
+  ]);
+  const dossier = { user, companies };
   dossierCache.set(userId, { at: Date.now(), dossier });
   return dossier;
 }
 
-/** Find citizens by name in any country. Returns a short lite list. */
 export async function searchCitizens(text) {
   const query = (text || '').trim();
   if (query.length < 2) return [];

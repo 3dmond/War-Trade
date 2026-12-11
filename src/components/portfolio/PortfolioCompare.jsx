@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRightLeft, Crown, Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { getCountryFlag, resolveCountry } from '../../data/wareraCountries';
-import { loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
+import { clearPlayerCache, loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
 
 function num(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -24,6 +24,11 @@ function pp(value) {
 function pct(value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
   return `${value.toFixed(1)}%`;
+}
+
+function big(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
 }
 
 function playerCountry(user) {
@@ -160,6 +165,12 @@ const ROWS = [
   { label: 'Level', get: (s) => s.user?.leveling?.level, best: true },
   { label: 'Prestige', get: (s) => s.user?.leveling?.prestigeLevel, best: true },
   { label: 'Skill points spent', get: (s) => s.user?.leveling?.spentSkillPoints },
+  { label: 'Total skill points', get: (s) => s.user?.leveling?.totalSkillPoints },
+
+  { section: 'War' },
+  { label: 'Military rank', get: (s) => s.user?.militaryRank, best: true },
+  { label: 'War damage', get: (s) => s.user?.stats?.damagesCount, format: big, best: true },
+  { label: 'War damage rank', text: (s) => (s.user?.rankings?.userDamages ? `#${s.user.rankings.userDamages.rank} (${s.user.rankings.userDamages.tier})` : '—') },
 
   { section: 'Skills' },
   { label: 'Attack', get: (s) => skillLevel(s.skills, 'attack'), best: true },
@@ -193,8 +204,25 @@ const ROWS = [
 ];
 
 export default function PortfolioCompare({ currentUser, currentDossier, ppMoney = {} }) {
-  const selfDossier = currentDossier || (currentUser ? { user: currentUser } : null);
+  const [selfDossier, setSelfDossier] = useState(currentDossier || (currentUser ? { user: currentUser } : null));
+  useEffect(() => {
+    setSelfDossier(currentDossier || (currentUser ? { user: currentUser } : null));
+  }, [currentDossier, currentUser]);
   const [extras, setExtras] = useState([{ key: 'b', dossier: null, loading: false, error: '' }]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshAll = async () => {
+    if (!currentUser?._id) return;
+    setRefreshing(true);
+    clearPlayerCache();
+    try {
+      const freshSelf = await loadPlayerDossier(currentUser._id, true);
+      setSelfDossier(freshSelf);
+      setExtras((prev) => prev.map((slot) => ({ ...slot, dossier: null, error: '' })));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const summaries = useMemo(() => {
     const self = selfDossier ? summarizePlayer(selfDossier, ppMoney) : null;
@@ -247,7 +275,16 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
             <div className="text-[10px] text-slate-500 font-mono">Any country · skills, build, wealth and portfolio</div>
           </div>
         </div>
-        <div className="ml-auto text-[11px] font-mono text-slate-500">
+        <button
+          type="button"
+          onClick={refreshAll}
+          disabled={refreshing}
+          className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-600 hover:border-amber-400 hover:text-amber-700 disabled:opacity-60"
+        >
+          {refreshing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRightLeft className="w-3.5 h-3.5" />}
+          Refresh
+        </button>
+        <div className="text-[11px] font-mono text-slate-500">
           {summaries.filter(Boolean).length} of {columns} loaded
         </div>
       </div>

@@ -739,6 +739,68 @@ export class WarEraService {
     }
   }
 
+  /**
+   * Light company list for the compare view: company id, name, item, staff and
+   * manager pay. It skips region, country, bonus and owner lookups, so it
+   * loads several times faster than the full dossier.
+   */
+  async getUserCompaniesLight(userId) {
+    if (!userId) return [];
+    try {
+      const allIds = [];
+      let cursor;
+      while (true) {
+        const res = await this.callTrpc('company.getCompanies', { userId, cursor });
+        if (!res || !Array.isArray(res.items)) break;
+        allIds.push(...res.items);
+        if (!res.nextCursor) break;
+        cursor = res.nextCursor;
+      }
+      if (allIds.length === 0) return [];
+
+      const companies = [];
+      const batchSize = 6;
+      for (let i = 0; i < allIds.length; i += batchSize) {
+        const batch = await Promise.all(
+          allIds.slice(i, i + batchSize).map(async (companyId) => {
+            try {
+              const [comp, rawEmployees, managerDoc] = await Promise.all([
+                this.getCompanyById(companyId),
+                this.getCompanyEmployees(companyId),
+                this.callTrpc('manager.getByCompanyId', { companyId }).catch(() => null)
+              ]);
+              if (!comp) return null;
+              const employees = this.enrichEmployees(
+                Array.isArray(rawEmployees) ? rawEmployees : [],
+                { id: companyId, name: comp.name, itemCode: comp.itemCode },
+                this.lastPrices || {}
+              );
+              return {
+                _id: comp._id || companyId,
+                id: comp._id || companyId,
+                name: comp.name,
+                itemCode: comp.itemCode,
+                employees,
+                workers: employees,
+                workerCount: employees.length,
+                managerPay: (managerDoc?.hourlyWage || 0) * 24,
+                manager: managerDoc ? { hourlyWage: managerDoc.hourlyWage || 0 } : null
+              };
+            } catch (e) {
+              console.warn(`Light company fetch failed for ${companyId}:`, e.message);
+              return null;
+            }
+          })
+        );
+        companies.push(...batch.filter(Boolean));
+      }
+      return companies;
+    } catch (e) {
+      console.warn('Light companies fetch failed:', e.message);
+      return [];
+    }
+  }
+
   async getUserEquipment(userId) {
     try {
       return await this.callTrpc('inventory.fetchCurrentEquipment', { userId });
