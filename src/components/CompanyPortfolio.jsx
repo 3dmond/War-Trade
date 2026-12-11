@@ -39,6 +39,7 @@ import { getTraitInfo } from '../data/employeeTraits';
 import ItemIcon from './ItemIcon';
 import StockExchangeListing from './StockExchangeListing';
 import PortfolioCompare from './PortfolioCompare';
+import WorkersSection from './WorkersSection';
 import EmployeeFifaCard, { EmployeeFifaCardMini, EmployeeProductionBreakdown } from './EmployeeFifaCard';
 import WorkforceFifaCarousel from './WorkforceFifaCarousel';
 import { getCompanyTheme } from '../data/companyThemes';
@@ -933,19 +934,39 @@ export default function CompanyPortfolio({
         storageExtraEngineHours = totalCombinedPph > 0 ? (storageExtraCapacity / totalCombinedPph) : 0;
       }
 
-      // v0.27+ employees: pass through with context enrichment (Line workers only, managers are executive row entries)
-      const rawWorkerList = (comp.employeesList || comp.employees || []).map(w => ({
-        ...w,
-        companyId: comp.id,
-        companyName: comp.name,
-        companyItemCode: comp.itemCode,
-        companyDisabled: disabledComp || Boolean(w.companyDisabled || w._raw?.companyDisabled),
-        isCompanyDisabled: disabledComp || Boolean(w.isCompanyDisabled || w._raw?.companyDisabled),
-        company: comp,
-        recipe,
-        spotPrice,
-        individualBonusBreakdown: w.individualBonusBreakdown || getWorkerIndividualBonusBreakdown(w, comp, ownerBonusPct)
-      }));
+      // v0.27+ employees: pass through with context enrichment (Line workers only, managers are executive row entries).
+      // The money fields are rebuilt here from the company's game rate, so no
+      // older worker copy can carry a different rate into a card or a table.
+      const rawWorkerList = (comp.employees || comp.employeesList || []).map(w => {
+        const workerRate = typeof comp.ratePerPp === 'number'
+          ? comp.ratePerPp
+          : (typeof w.ratePerPp === 'number' ? w.ratePerPp : 0);
+        const workerDailyPp = typeof w.dailyOutputPp === 'number'
+          ? w.dailyOutputPp
+          : (typeof w.hourlyOutputPp === 'number' ? w.hourlyOutputPp * 24 : 0);
+        const workerDailyWage = typeof w.dailyWage === 'number'
+          ? w.dailyWage
+          : (typeof w.dailySalary === 'number' ? w.dailySalary : (typeof w.hourlyWage === 'number' ? w.hourlyWage * 24 : 0));
+        const workerDailyValue = workerDailyPp * workerRate;
+        return {
+          ...w,
+          companyId: comp.id,
+          companyName: comp.name,
+          companyItemCode: comp.itemCode,
+          companyDisabled: disabledComp || Boolean(w.companyDisabled || w._raw?.companyDisabled),
+          isCompanyDisabled: disabledComp || Boolean(w.isCompanyDisabled || w._raw?.companyDisabled),
+          company: comp,
+          recipe,
+          spotPrice,
+          ratePerPp: workerRate,
+          dailyPp: workerDailyPp,
+          dailyOutputPp: workerDailyPp,
+          dailyWage: workerDailyWage,
+          dailyProductionValue: workerDailyValue,
+          dailyProfit: workerDailyValue - workerDailyWage,
+          individualBonusBreakdown: w.individualBonusBreakdown || getWorkerIndividualBonusBreakdown(w, comp, ownerBonusPct)
+        };
+      });
 
       const enrichedWorkers = [...rawWorkerList];
       const hasEmployees = enrichedWorkers.length > 0;
@@ -1216,7 +1237,7 @@ export default function CompanyPortfolio({
 
   return (
     <div ref={topRef} className={`flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 select-none ${viewMode === 'details' ? 'py-2.5 sm:py-3 space-y-3' : 'py-6 space-y-8'}`}>
-      {(viewMode === 'listing' || section === 'compare') && (
+      {(viewMode === 'listing' || section === 'compare' || section === 'workers') && (
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
           <button
             type="button"
@@ -1225,7 +1246,16 @@ export default function CompanyPortfolio({
               section === 'companies' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            My companies
+            Companies
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection('workers')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              section === 'workers' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Workers
           </button>
           <button
             type="button"
@@ -1234,13 +1264,15 @@ export default function CompanyPortfolio({
               section === 'compare' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Compare citizens
+            Compare players
           </button>
         </div>
       )}
 
       {section === 'compare' ? (
         <PortfolioCompare currentUser={user} />
+      ) : section === 'workers' ? (
+        <WorkersSection companies={analyzedCompanies} />
       ) : viewMode === 'listing' ? (
         <StockExchangeListing
           companies={analyzedCompanies}
