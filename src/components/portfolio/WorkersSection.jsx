@@ -255,7 +255,6 @@ export default function WorkersSection({ companies = [] }) {
   const [quick, setQuick] = useState('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState([]);
-  const [showTotals, setShowTotals] = useState(false);
   const [baseWorker, setBaseWorker] = useState(null);
 
   const rows = useMemo(() => {
@@ -455,60 +454,7 @@ export default function WorkersSection({ companies = [] }) {
             <AlertTriangle className="w-3 h-3" /> {totals.losing} losing money
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => setShowTotals((v) => !v)}
-          className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold"
-        >
-          Company totals {showTotals ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-        </button>
       </div>
-
-      {/* Company subtotal rows (open on demand) */}
-      {showTotals && (
-        <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[640px]">
-              <thead className="bg-slate-50 text-slate-400 uppercase text-[10px] tracking-wide">
-                <tr>
-                  <th className="text-left px-3 py-2">Company</th>
-                  <th className="text-right px-3 py-2">Workers</th>
-                  <th className="text-right px-3 py-2">Production / day</th>
-                  <th className="text-right px-3 py-2">Wages / day</th>
-                  <th className="text-right px-3 py-2">Profit / day</th>
-                  <th className="text-right px-3 py-2">Avg profit</th>
-                </tr>
-              </thead>
-              <tbody className="font-mono">
-                {companySummary.map((c) => (
-                  <tr
-                    key={c.id}
-                    onClick={() => setCompanyFilter(companyFilter === c.id ? 'all' : c.id)}
-                    className={`border-t border-slate-100 cursor-pointer transition-colors ${
-                      c.disabled ? 'opacity-55 saturate-50 bg-slate-50/80' : ''
-                    } ${companyFilter === c.id ? 'bg-amber-50' : (c.disabled ? '' : 'hover:bg-slate-50/70')}`}
-                    title="Click to show only this company"
-                  >
-                    <td className="px-3 py-1.5">
-                      <span className="font-sans font-bold text-slate-900">{c.name}</span>
-                      {c.regionName && <span className="text-[10px] text-slate-400 ml-1.5">{c.regionName}</span>}
-                      <span className="text-[10px] text-slate-400 ml-1.5">{ITEM_NAMES[c.itemCode] || c.itemCode}</span>
-                      {c.disabled && <span className="text-[10px] text-rose-500 ml-1.5">disabled</span>}
-                    </td>
-                    <td className="px-3 py-1.5 text-right text-slate-600">{c.workers}</td>
-                    <td className="px-3 py-1.5 text-right text-slate-700">{pp(c.pp)}</td>
-                    <td className="px-3 py-1.5 text-right text-slate-600">-{money(c.wages)}</td>
-                    <td className={`px-3 py-1.5 text-right font-bold ${tone(c.profit)}`}>{money(c.profit)}</td>
-                    <td className={`px-3 py-1.5 text-right ${tone(c.workers ? c.profit / c.workers : 0)}`}>
-                      {money(c.workers ? c.profit / c.workers : 0)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       {/* Filters */}
       <div className="bg-white border border-slate-200/80 rounded-xl p-2.5 flex flex-wrap items-center gap-2 text-[11px]">
