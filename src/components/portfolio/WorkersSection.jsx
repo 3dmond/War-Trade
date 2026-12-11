@@ -253,7 +253,6 @@ export default function WorkersSection({ companies = [] }) {
   const [traitFilter, setTraitFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [quick, setQuick] = useState('all');
-  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState([]);
   const [baseWorker, setBaseWorker] = useState(null);
 
@@ -371,10 +370,8 @@ export default function WorkersSection({ companies = [] }) {
   }, [rows]);
 
   const visibleRows = useMemo(() => {
-    const needle = search.trim().toLowerCase();
     const filtered = rows.filter((w) => {
       if (companyFilter !== 'all' && w.companyId !== companyFilter) return false;
-      if (needle && !`${w.name} ${w.companyName} ${w.countryName}`.toLowerCase().includes(needle)) return false;
       if (traitFilter !== 'all' && !(Array.isArray(w.traits) ? w.traits : []).some((t) => getTraitInfo(t).code === traitFilter)) return false;
       if (quick === 'loss' && !(w.dailyProfit < 0)) return false;
       if (quick === 'retire' && !(typeof w.retireInDays === 'number' && w.retireInDays <= 10)) return false;
@@ -427,7 +424,7 @@ export default function WorkersSection({ companies = [] }) {
   const compare = selected
     .map((key) => rows.find((w) => w.rowKey === key))
     .filter(Boolean);
-  const anyFilter = search.trim() !== '' || companyFilter !== 'all' || traitFilter !== 'all' || quick !== 'all';
+  const anyFilter = companyFilter !== 'all' || traitFilter !== 'all' || quick !== 'all';
 
   return (
     <div className="space-y-3 animate-in fade-in duration-150">
@@ -458,16 +455,6 @@ export default function WorkersSection({ companies = [] }) {
 
       {/* Filters */}
       <div className="bg-white border border-slate-200/80 rounded-xl p-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search worker or company"
-            className="pl-7 pr-2 py-1 rounded-md border border-slate-200 bg-white text-slate-800 w-[190px]"
-          />
-        </div>
-
         <select
           value={companyFilter}
           onChange={(e) => setCompanyFilter(e.target.value)}
@@ -510,7 +497,7 @@ export default function WorkersSection({ companies = [] }) {
         {anyFilter && (
           <button
             type="button"
-            onClick={() => { setSearch(''); setCompanyFilter('all'); setTraitFilter('all'); setQuick('all'); }}
+            onClick={() => { setCompanyFilter('all'); setTraitFilter('all'); setQuick('all'); }}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold"
           >
             <X className="w-3 h-3" /> Clear
