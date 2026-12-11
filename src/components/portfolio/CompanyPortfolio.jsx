@@ -1413,18 +1413,12 @@ export default function CompanyPortfolio({
                     <span className="font-bold text-slate-800">Daily Production (PP):</span>
                     <div className="text-right">
                       <strong className="text-slate-900 font-mono">
-                        {activeCompany.companyProducedDailyPp.toFixed(1)} PP/day
+                        {(activeCompany.economicsDailyPp || 0).toFixed(1)} PP/day
                       </strong>
                       <span className="text-[9px] text-emerald-700 block font-semibold">
-                        Engine + staff
+                        Workers only, matches game
                       </span>
                     </div>
-                  </div>
-                  <div className="flex justify-between items-center py-0.5 text-slate-500">
-                    <span>Employees&apos; PP (game estimate):</span>
-                    <strong className="text-slate-700 font-mono">
-                      {(activeCompany.economicsDailyPp || 0).toFixed(1)} PP/day
-                    </strong>
                   </div>
                   <div className="flex justify-between items-center py-0.5 text-slate-600">
                     <span>Output Yield:</span>

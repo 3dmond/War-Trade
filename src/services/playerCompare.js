@@ -50,11 +50,14 @@ export function summarizePlayer(dossier, ppMoney = {}) {
   companyRows.sort((a, b) => b.dailyProfit - a.dailyProfit);
   const wealth = user?.stats?.wealth || {};
   const skills = user?.skills || {};
+  const masteryPoints = Object.values(skills).reduce((sum, skill) => sum + num(skill?.mastery), 0);
 
   return {
     user,
     wealth,
     skills,
+    equipment: dossier?.equipment || null,
+    masteryPoints,
     companies: companyRows,
     companyCount: companyRows.length,
     workerCount: workers,
@@ -88,11 +91,12 @@ export async function loadPlayerDossier(userId, force = false) {
     const hit = dossierCache.get(userId);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.dossier;
   }
-  const [user, companies] = await Promise.all([
+  const [user, companies, equipment] = await Promise.all([
     api.getUserById(userId),
-    api.getUserCompaniesLight(userId)
+    api.getUserCompaniesLight(userId),
+    api.getUserEquipment(userId)
   ]);
-  const dossier = { user, companies };
+  const dossier = { user, companies, equipment: equipment || null };
   dossierCache.set(userId, { at: Date.now(), dossier });
   return dossier;
 }

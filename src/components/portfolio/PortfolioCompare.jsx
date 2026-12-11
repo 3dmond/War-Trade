@@ -31,6 +31,28 @@ function big(value) {
   return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
 }
 
+function skillText(skills, key) {
+  const sk = skills?.[key] || {};
+  const level = typeof sk.level === 'number' ? sk.level : 0;
+  const value = typeof sk.value === 'number' ? sk.value : 0;
+  const total = typeof sk.total === 'number' ? sk.total : 0;
+  const tot = total > 0 ? total : value;
+  return `Lv ${level} (${value}/${tot})`;
+}
+
+function equipText(slot) {
+  if (!slot) return 'None';
+  const code = slot.code || slot.name || '—';
+  const skills = slot.skills || {};
+  const bonuses = Object.entries(skills)
+    .map(([key, value]) => `+${value} ${key}`)
+    .join(', ');
+  const condition = typeof slot.state === 'number'
+    ? ` · ${Math.round((slot.state / (slot.maxState || 100)) * 100)}%`
+    : '';
+  return bonuses ? `${code} (${bonuses})${condition}` : `${code}${condition}`;
+}
+
 function playerCountry(user) {
   if (!user) return { flag: '', name: '—' };
   const resolved = user.countryData || resolveCountry(user.country);
@@ -165,7 +187,9 @@ const ROWS = [
   { label: 'Level', get: (s) => s.user?.leveling?.level, best: true },
   { label: 'Prestige', get: (s) => s.user?.leveling?.prestigeLevel, best: true },
   { label: 'Skill points spent', get: (s) => s.user?.leveling?.spentSkillPoints },
+  { label: 'Skill points available', get: (s) => s.user?.leveling?.availableSkillPoints },
   { label: 'Total skill points', get: (s) => s.user?.leveling?.totalSkillPoints },
+  { label: 'Mastery points', get: (s) => s.masteryPoints, best: true },
 
   { section: 'War' },
   { label: 'Military rank', get: (s) => s.user?.militaryRank, best: true },
@@ -173,14 +197,20 @@ const ROWS = [
   { label: 'War damage rank', text: (s) => (s.user?.rankings?.userDamages ? `#${s.user.rankings.userDamages.rank} (${s.user.rankings.userDamages.tier})` : '—') },
 
   { section: 'Skills' },
-  { label: 'Attack', get: (s) => skillLevel(s.skills, 'attack'), best: true },
-  { label: 'Precision', get: (s) => skillLevel(s.skills, 'precision'), best: true },
-  { label: 'Loot chance', get: (s) => skillLevel(s.skills, 'lootChance'), best: true },
-  { label: 'Production', get: (s) => skillLevel(s.skills, 'production'), best: true },
-  { label: 'Companies', get: (s) => skillLevel(s.skills, 'companies'), best: true },
-  { label: 'Management', get: (s) => skillLevel(s.skills, 'management'), best: true },
-  { label: 'Energy', get: (s) => skillLevel(s.skills, 'energy'), best: true },
-  { label: 'Health', get: (s) => skillLevel(s.skills, 'health'), best: true },
+  { label: 'Energy', get: (s) => skillLevel(s.skills, 'energy'), text: (s) => skillText(s.skills, 'energy'), best: true },
+  { label: 'Stamina', get: (s) => skillLevel(s.skills, 'stamina'), text: (s) => skillText(s.skills, 'stamina'), best: true },
+  { label: 'Health', get: (s) => skillLevel(s.skills, 'health'), text: (s) => skillText(s.skills, 'health'), best: true },
+  { label: 'Hunger', get: (s) => skillLevel(s.skills, 'hunger'), text: (s) => skillText(s.skills, 'hunger'), best: true },
+  { label: 'Attack', get: (s) => skillLevel(s.skills, 'attack'), text: (s) => skillText(s.skills, 'attack'), best: true },
+  { label: 'Companies', get: (s) => skillLevel(s.skills, 'companies'), text: (s) => skillText(s.skills, 'companies'), best: true },
+  { label: 'Production', get: (s) => skillLevel(s.skills, 'production'), text: (s) => skillText(s.skills, 'production'), best: true },
+  { label: 'Critical chance', get: (s) => skillLevel(s.skills, 'criticalChance'), text: (s) => skillText(s.skills, 'criticalChance'), best: true },
+  { label: 'Critical damage', get: (s) => skillLevel(s.skills, 'criticalDamages'), text: (s) => skillText(s.skills, 'criticalDamages'), best: true },
+  { label: 'Armor', get: (s) => skillLevel(s.skills, 'armor'), text: (s) => skillText(s.skills, 'armor'), best: true },
+  { label: 'Precision', get: (s) => skillLevel(s.skills, 'precision'), text: (s) => skillText(s.skills, 'precision'), best: true },
+  { label: 'Dodge', get: (s) => skillLevel(s.skills, 'dodge'), text: (s) => skillText(s.skills, 'dodge'), best: true },
+  { label: 'Loot chance', get: (s) => skillLevel(s.skills, 'lootChance'), text: (s) => skillText(s.skills, 'lootChance'), best: true },
+  { label: 'Management', get: (s) => skillLevel(s.skills, 'management'), text: (s) => skillText(s.skills, 'management'), best: true },
 
   { section: 'Wealth (BTC)' },
   { label: 'Total wealth', get: (s) => s.wealth.total, format: money, best: true },
@@ -190,6 +220,15 @@ const ROWS = [
   { label: 'Equipment', get: (s) => s.wealth.equipments, format: money, best: true },
   { label: 'Weapons', get: (s) => s.wealth.weapons, format: money, best: true },
 
+  { section: 'Equipment' },
+  { label: 'Weapon', text: (s) => equipText(s.equipment?.weapon) },
+  { label: 'Helmet', text: (s) => equipText(s.equipment?.helmet) },
+  { label: 'Chest', text: (s) => equipText(s.equipment?.chest) },
+  { label: 'Gloves', text: (s) => equipText(s.equipment?.gloves) },
+  { label: 'Pants', text: (s) => equipText(s.equipment?.pants) },
+  { label: 'Boots', text: (s) => equipText(s.equipment?.boots) },
+  { label: 'Ammo', text: (s) => (s.equipment?.ammo ? String(s.equipment.ammo) : 'None') },
+
   { section: 'Portfolio' },
   { label: 'Companies owned', get: (s) => s.companyCount },
   { label: 'Workers', get: (s) => s.workerCount, best: true },
@@ -198,7 +237,6 @@ const ROWS = [
   { label: 'Wages / day', get: (s) => s.dailyWage, format: money },
   { label: 'Net profit / day', get: (s) => s.dailyProfit, format: money, best: true },
   { label: 'Profit margin', get: (s) => (s.dailyValue > 0 ? (s.dailyProfit / s.dailyValue) * 100 : null), format: pct },
-  { label: 'Wealth per worker', get: (s) => (s.workerCount > 0 ? num(s.wealth.total) / s.workerCount : null), format: money },
   { label: 'Best company', text: (s) => (s.bestCompany ? s.bestCompany.name : '—') },
   { label: 'Best company profit / day', get: (s) => s.bestCompany?.dailyProfit, format: money, best: true }
 ];
