@@ -67,6 +67,31 @@ export function getCompanyRowGradient(company) {
  * Order: Image -> Name -> Level -> Country -> Current Location -> Total Net Worth.
  * Contrast: Deep emerald / crimson for past 1h change with clear readability on gold.
  */
+function militaryRankName(level) {
+  if (!level || level < 1) return '—';
+  if (level === 117) return 'Commander';
+  if (level === 118) return 'High Commander';
+  if (level === 119) return 'Chief Commander';
+  if (level === 120) return 'Supreme Commander';
+  const tiers = [
+    [1, 'Initiate'], [5, 'Trainee'], [9, 'Recruit'], [13, 'Cadet'], [17, 'Private'],
+    [21, 'Trooper'], [25, 'Specialist'], [29, 'Corporal'], [33, 'Sergeant'], [37, 'Vanguard'],
+    [41, 'Operative'], [45, 'Petty Officer'], [49, 'Chief'], [53, 'Warrant Officer'], [57, 'Ensign'],
+    [61, 'Lieutenant'], [65, 'Captain'], [69, 'Major'], [73, 'Lt. Colonel'], [77, 'Colonel'],
+    [81, 'Brigadier'], [85, 'Commodore'], [89, 'Marshal'], [93, 'Rear Admiral'], [97, 'Vice Admiral'],
+    [101, 'Admiral'], [105, 'Lt. General'], [111, 'General']
+  ];
+  let base = 1;
+  let name = 'Initiate';
+  for (const [lvl, n] of tiers) {
+    if (level >= lvl) { base = lvl; name = n; } else break;
+  }
+  const offset = level - base;
+  const maxStars = (name === 'Lt. General' || name === 'General') ? 5 : 3;
+  if (offset <= 0 || offset > maxStars) return name;
+  return `${offset}\u2605 ${name}`;
+}
+
 function UserFifaCard({
   avatar,
   name,
@@ -74,8 +99,7 @@ function UserFifaCard({
   countryFlag,
   countryName,
   currentLocation,
-  netWorth,
-  hourlyStats,
+  militaryRank,
   countryCode
 }) {
   return (
@@ -134,22 +158,11 @@ function UserFifaCard({
         <span className="truncate">{currentLocation}</span>
       </div>
 
-      {/* 6. Total Net Worth */}
-      <div className="flex flex-col items-center justify-center py-2 px-3 bg-black/20 rounded-lg border border-[#8a6316]/30 font-mono text-[#241703] mt-1 w-full shadow-inner">
-        <div className="text-[9px] font-bold uppercase tracking-wider text-[#472f05] flex items-center gap-1">
-          <span>Total Net Worth</span>
-        </div>
-        <div className="text-sm font-black text-[#1a1102] tracking-tight">
-          {typeof netWorth === 'number' ? netWorth.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0.0'} BTC
-        </div>
-        {hourlyStats && (
-          <div className="text-[10px] font-black tracking-tight mt-0.5">
-            <span className={hourlyStats.netWorthCoins > 0 ? 'text-emerald-950 font-black' : hourlyStats.netWorthCoins < 0 ? 'text-red-950 font-black' : 'text-slate-900 font-black'}>
-              {hourlyStats.netWorthCoins > 0 ? '+' : ''}{hourlyStats.netWorthCoins.toFixed(1)} ({hourlyStats.netWorthCoins > 0 ? '+' : ''}{hourlyStats.netWorthPct.toFixed(2)}%)
-            </span>
-            <span className="text-[#3b2704] font-bold ml-1 font-sans text-[9px]">past 1h</span>
-          </div>
-        )}
+      {/* 6. Military rank */}
+      <div className="flex items-center justify-center gap-1 py-0.5 px-2 bg-black/15 rounded-md border border-[#8a6316]/30 text-center mx-auto w-full max-w-[240px] my-0.5 font-mono">
+        <span className="text-[10px] font-extrabold text-[#241703] tracking-wider uppercase">
+          Military rank Lv {militaryRank || 0} · {militaryRankName(militaryRank || 0)}
+        </span>
       </div>
     </div>
   );
@@ -172,7 +185,6 @@ export default function StockExchangeListing({
   maxHiringSlots = 4
 }) {
   const [activeBreakdownMetric, setActiveBreakdownMetric] = useState(null); // 'valuation' | 'revenue' | 'rawCosts' | 'salaries' | 'profit' | 'production' | 'pp' | 'staff' | null
-  const [isLandscapeMode, setIsLandscapeMode] = useState(false);
   // Disabled companies always sit below the live ones.
   const filteredCompanies = useMemo(() => (
     [...companies].sort((a, b) => Number(isCompanyDisabled(a)) - Number(isCompanyDisabled(b)))
@@ -524,8 +536,7 @@ export default function StockExchangeListing({
             countryFlag={ownerCountryFlag}
             countryName={ownerCountryName}
             currentLocation={currentLocDisplay}
-            netWorth={liveTotalNetWorth}
-            hourlyStats={hourlyStats}
+            militaryRank={user?.militaryRank}
             countryCode={ownerCountryCode}
           />
         </div>
@@ -845,17 +856,6 @@ export default function StockExchangeListing({
               </button>
             )}
 
-            {/* Widescreen / Landscape Modal Button */}
-            <button
-              type="button"
-              onClick={() => setIsLandscapeMode(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-bold bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg transition shadow-2xs active:scale-95 cursor-pointer"
-              title="Expand into fullscreen widescreen landscape view"
-            >
-              <Maximize2 className="w-3.5 h-3.5 text-amber-600" />
-              <span className="hidden xs:inline">Widescreen</span>
-              <span>Landscape</span>
-            </button>
           </div>
         </div>
 
@@ -1126,240 +1126,6 @@ export default function StockExchangeListing({
         </div>
 
       </div>
-
-      {/* FULLSCREEN WIDESCREEN / LANDSCAPE MODAL */}
-      {isLandscapeMode && (
-        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md p-2 sm:p-4 flex flex-col animate-in fade-in duration-200">
-          {/* Top Bar with Title, Instructions and Close X */}
-          <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-t-xl text-white shrink-0">
-            <div className="flex items-center gap-2.5">
-              <span className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400">
-                <Maximize2 className="w-4 h-4" />
-              </span>
-              <div>
-                <h3 className="font-sans font-bold text-sm text-slate-100">
-                  Widescreen Market Listing Board
-                </h3>
-                <span className="text-[11px] font-mono text-slate-400">
-                  {activeCompanies.length}/{maxCompanySlots} Active Companies {disabledCompanies.length > 0 ? `(${disabledCompanies.length} disabled 💔)` : ''} • Full spreadsheet landscape view
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsLandscapeMode(false)}
-              className="p-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition flex items-center gap-1.5 text-xs font-mono font-bold cursor-pointer"
-              title="Close widescreen mode"
-            >
-              <span>Close</span>
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Fullscreen Table Scroll Viewport */}
-          <div className="flex-1 overflow-auto bg-white rounded-b-xl border-x border-b border-slate-200 shadow-2xl">
-            <table className="w-full text-left text-xs min-w-[1200px]">
-              <thead className="sticky top-0 z-20">
-                <tr className="bg-slate-100 text-slate-700 uppercase font-mono font-bold tracking-wider text-[11px] shadow-xs">
-                  <th className="py-3 px-3 w-10 text-center">#</th>
-                  <th className="py-3 px-3 min-w-[180px]">Company</th>
-                  <th className="py-3 px-3 min-w-[110px]">Commodity</th>
-                  <th className="py-3 px-3 text-center min-w-[110px]">Engine / Storage</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Daily PP (24h)</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Units Yield/Day</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Revenue/Day (BTC)</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Salaries Paid</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Net Profit (BTC)</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Margin</th>
-                  <th className="py-3 px-3 text-center min-w-[100px]">Storage</th>
-                  <th className="py-3 px-3 text-center min-w-[80px]">Staff</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Concrete Invested</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Steel Invested</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Concrete Value</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Steel Value</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Stored Yield</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Total Worth</th>
-                  <th className="py-3 px-3 text-right whitespace-nowrap">Share</th>
-                </tr>
-              </thead>
-              <tbody className="font-mono">
-                {filteredCompanies.map((c, idx) => {
-                  const disabled = isCompanyDisabled(c);
-                  const baseIncome = c.baseNetProfit !== undefined ? c.baseNetProfit : (c.dailyNetProfit || 0);
-                  const concretePrice = prices.concrete || 1.703;
-                  const steelPrice = prices.steel || 1.725;
-                  const theme = getCompanyTheme(c);
-                  const concreteInvested = c.concreteInvested || 200;
-                  const engineSteel = c.engineTier?.steel || 0;
-                  const storageSteel = c.storageTier?.steel || 0;
-                  const steelInvested = (c.steelInvested !== undefined) ? c.steelInvested : (engineSteel + storageSteel);
-                  const concreteVal = concreteInvested * concretePrice;
-                  const steelVal = steelInvested * steelPrice;
-                  const baseWorth = c.estimatedValue || c.totalCalculatedWorth || 0;
-                  const yieldWorth = c.uncollectedValueCoins || 0;
-                  const totalWorth = baseWorth + yieldWorth;
-                  const sharePct = liveFacilitiesVal > 0 ? (totalWorth / liveFacilitiesVal) * 100 : 0;
-
-                  return (
-                    <tr 
-                      key={c.id || idx}
-                      onClick={() => {
-                        setIsLandscapeMode(false);
-                        onSelectCompany(c.id);
-                      }}
-                      className={`transition cursor-pointer group ${getCompanyRowGradient(c)}`}
-                    >
-                      <td className="py-3.5 px-3 text-center text-slate-500 font-bold group-hover:text-slate-900">
-                        {idx + 1}
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 rounded-none bg-white/80 border border-slate-200/60 shadow-xs flex items-center justify-center shrink-0">
-                            <ItemIcon itemCode={c.itemCode} size={20} />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center space-x-1.5">
-                              <span className={`font-extrabold group-hover:text-blue-700 transition font-sans text-sm truncate flex items-center gap-1.5 ${disabled ? 'text-slate-700' : 'text-slate-900'}`}>
-                                {disabled && <span className="text-xs shrink-0 select-none" title="Disabled Facility">💔</span>}
-                                <span>{c.name}</span>
-                              </span>
-                              {disabled && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
-                                  <span>💔</span>
-                                  <span>Disabled</span>
-                                </span>
-                              )}
-                              {c.isRealGameCompany && (
-                                <span className="inline-flex items-center text-emerald-700">
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500 font-sans truncate">
-                              <span className="font-bold text-slate-700">{c.countryCode}</span>
-                              {c.mainCity ? ` • ${c.mainCity}` : ''}
-                              {c.regionName ? ` (${c.regionName})` : ''}
-                            </div>
-                            <div className="text-[10px] text-amber-600 font-sans font-medium flex items-center gap-1 mt-0.5">
-                              <span>(click for analysis)</span>
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3 capitalize text-slate-700 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold ${theme.pillTag}`}>
-                          {c.recipe?.name || c.itemCode}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-3 text-center text-slate-600 whitespace-nowrap font-mono text-xs">
-                        Lv.{c.engineLevel || 1} / Lv.{c.storageLevel || 1}
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold font-mono">
-                        {disabled ? (
-                          <span className="text-slate-400 font-normal font-mono" title={`Disabled facility: 0.0 PP operational output (${c.companyProducedDailyPp.toFixed(1)} PP when active)`}>0.0</span>
-                        ) : (
-                          <span className="text-slate-900">{c.companyProducedDailyPp.toFixed(1)}</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-bold font-mono">
-                        {disabled ? (
-                          <span className="text-slate-400 font-normal font-mono" title="Disabled facility: 0.0 units/day operational output">0.0</span>
-                        ) : (
-                          <span className="text-slate-800">{(c.baseUnits !== undefined ? c.baseUnits : (c.unitsPerDay || 0)).toFixed(1)}</span>
-                        )}
-                      </td>
-                      <td className={`py-3.5 px-3 text-right whitespace-nowrap font-bold font-mono ${
-                        (c.grossRevenue ?? 0) > 0 ? 'text-emerald-600' : (c.grossRevenue ?? 0) < 0 ? 'text-red-600' : 'text-blue-600'
-                      }`}>
-                        {disabled ? (
-                          <span className="text-slate-400 font-normal font-mono">0.00</span>
-                        ) : (
-                          <span>{(c.grossRevenue ?? 0) > 0 ? '+' : ''}{(c.grossRevenue ?? 0).toFixed(2)}</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono">
-                        {disabled ? (
-                          <span className="text-slate-400 font-normal font-mono">0.00</span>
-                        ) : (
-                          <span className={`font-bold ${(c.dailyLaborExpense || 0) > 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                            {(c.dailyLaborExpense || 0) > 0 ? `-${c.dailyLaborExpense.toFixed(2)}` : '0.00'}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono">
-                        {disabled ? (
-                          <span className="text-slate-400 font-normal font-mono">0.00</span>
-                        ) : (
-                          <span className={`font-bold ${baseIncome > 0 ? 'text-emerald-500' : baseIncome < 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                            {baseIncome >= 0 ? '+' : ''}{baseIncome.toFixed(2)}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono font-bold text-slate-700">
-                        {disabled ? (
-                          <span className="text-slate-400 font-normal font-mono">—</span>
-                        ) : (
-                          <span>{c.baseNetMarginPct !== undefined ? `${c.baseNetMarginPct.toFixed(1)}%` : '0.0%'}</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                        <div className="w-full max-w-[100px] mx-auto space-y-1">
-                          <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                            <span>{(c.currentStoredPp || 0).toFixed(0)} PP</span>
-                            <span>{(c.currentFillPct || 0).toFixed(0)}%</span>
-                          </div>
-                          <div className="w-full bg-slate-100 h-1.5 overflow-hidden">
-                            <div 
-                              className={`h-full transition-all duration-300 ${
-                                (c.currentFillPct || 0) >= 90 ? 'bg-rose-500' : (c.currentFillPct || 0) >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
-                              }`}
-                              style={{ width: `${Math.min(100, Math.max(0, c.currentFillPct || 0))}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center justify-center gap-2.5 font-mono font-bold text-xs">
-                          <span className="inline-flex items-center gap-1 text-slate-700">
-                            <Users className="w-3.5 h-3.5 text-slate-500" />
-                            <span>{c.workers?.length || 0}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-slate-900">
-                            <User className="w-3.5 h-3.5 text-slate-900" />
-                            <span>{c.hasManager ? 1 : 0}</span>
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
-                        {concreteInvested.toLocaleString()}
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
-                        {steelInvested.toLocaleString()}
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
-                        {concreteVal.toFixed(0)} BTC
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
-                        {steelVal.toFixed(0)} BTC
-                      </td>
-                      <td className={`py-3.5 px-3 text-right whitespace-nowrap font-mono font-bold ${yieldWorth > 0 ? 'text-emerald-600' : 'text-slate-500'}`}>
-                        {yieldWorth.toFixed(1)} BTC
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono font-black text-slate-900">
-                        {totalWorth.toFixed(0)} BTC
-                      </td>
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono font-bold text-slate-800">
-                        {sharePct.toFixed(1)}%
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
       {/* 5. INTERACTIVE COMPREHENSIVE METRIC BREAKDOWN POPUP MODAL */}
       <MetricBreakdownModal
