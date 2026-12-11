@@ -40,19 +40,6 @@ function skillText(skills, key) {
   return `Lv ${level} (${value}/${tot})`;
 }
 
-function equipText(slot) {
-  if (!slot) return 'None';
-  const code = slot.code || slot.name || '—';
-  const skills = slot.skills || {};
-  const bonuses = Object.entries(skills)
-    .map(([key, value]) => `+${value} ${key}`)
-    .join(', ');
-  const condition = typeof slot.state === 'number'
-    ? ` · ${Math.round((slot.state / (slot.maxState || 100)) * 100)}%`
-    : '';
-  return bonuses ? `${code} (${bonuses})${condition}` : `${code}${condition}`;
-}
-
 function playerCountry(user) {
   if (!user) return { flag: '', name: '—' };
   const resolved = user.countryData || resolveCountry(user.country);
