@@ -206,22 +206,27 @@ table thead tr th:first-child,
 table tbody tr td:first-child {
   position: sticky;
   left: 0;
-  z-index: 40;
+  z-index: 41;
   width: 4rem;
   background: #f8fafc;
 }
 table tbody tr td:first-child {
-  background: transparent;
-  z-index: 30;
+  background: #ffffff;
+  z-index: 40;
 }
 table thead tr th:nth-child(2),
 table tbody tr td:nth-child(2) {
   position: sticky;
   left: 4rem;
-  z-index: 39;
+  z-index: 40;
   background: #f8fafc;
 }
 table tbody tr td:nth-child(2) {
-  background: transparent;
-  z-index: 29;
+  background: #ffffff;
+  z-index: 39;
+}
+/* Keep hovered and toned rows readable on the sticky columns. */
+table tbody tr:hover td:first-child,
+table tbody tr:hover td:nth-child(2) {
+  background: #f1f5f9;
 }

@@ -344,6 +344,8 @@ export default function RankPage({ currentUser }) {
   // Remember the order before a fresh scan, so a later scan can show real moves.
   // Do this only when a scan starts, not while rows stream in, to avoid false skips.
   useEffect(() => {
+    // Total net worth never shows progression, so do not capture a reference.
+    if (netMetric === 'total') return;
     if (board.type !== 'netWorth' || !scanning || netRows.length === 0) return;
     const map = {};
     netRows.forEach((row) => { map[row.id] = row.rank; });
@@ -683,9 +685,12 @@ export default function RankPage({ currentUser }) {
                   </thead>
                   <tbody>
                     {visibleRows.map((row) => {
+                      // Total net worth has no starting reference, so it never shows
+                      // progression highlights or movement steps. Other filters keep them.
+                      const isTotalNetWorth = netMetric === 'total';
                       const prevRank = prevNetRanks[netMetric]?.[row.id];
-                      const scanMoved = Boolean(prevRank && prevRank !== row.rank);
-                      const filterMoved = Boolean(netMetric !== 'total' && row.totalRank && row.totalRank !== row.rank);
+                      const scanMoved = !isTotalNetWorth && Boolean(prevRank && prevRank !== row.rank);
+                      const filterMoved = Boolean(!isTotalNetWorth && netMetric !== 'total' && row.totalRank && row.totalRank !== row.rank);
                       const highlight = scanMoved
                         ? (prevRank > row.rank ? 'bg-emerald-50/70' : 'bg-rose-50/70')
                         : (filterMoved ? (row.totalRank > row.rank ? 'bg-emerald-50/70' : 'bg-rose-50/70') : '');
