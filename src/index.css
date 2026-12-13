@@ -202,31 +202,48 @@ a[href*="tradingview.com"],
 
 
 /* Keep the first two columns (rank/id and the main name) visible while scrolling wide tables. */
+/* First column: fixed width so the second sticky column starts at a known offset. */
 table thead tr th:first-child,
 table tbody tr td:first-child {
   position: sticky;
   left: 0;
   z-index: 41;
-  width: 4rem;
-  background: #f8fafc;
+  width: 5rem;
+  min-width: 5rem;
+  max-width: 5rem;
+  background-color: #f8fafc;
+  opacity: 1;
 }
 table tbody tr td:first-child {
-  background: #ffffff;
+  background-color: #ffffff;
   z-index: 40;
+  opacity: 1;
 }
+/* Second column: starts right after the first one, with a gap before scrolling columns. */
 table thead tr th:nth-child(2),
 table tbody tr td:nth-child(2) {
   position: sticky;
-  left: 4rem;
+  left: 5rem;
   z-index: 40;
-  background: #f8fafc;
+  background-color: #f8fafc;
+  opacity: 1;
+  padding-right: 1.25rem;
+  border-right: 2px solid #e2e8f0;
 }
 table tbody tr td:nth-child(2) {
-  background: #ffffff;
+  background-color: #ffffff;
   z-index: 39;
+  opacity: 1;
+  padding-right: 1.25rem;
+  border-right: 2px solid #e2e8f0;
 }
-/* Keep hovered and toned rows readable on the sticky columns. */
+/* Keep hovered rows readable on the sticky columns. */
 table tbody tr:hover td:first-child,
 table tbody tr:hover td:nth-child(2) {
-  background: #f1f5f9;
+  background-color: #f1f5f9;
+}
+/* Row tone highlights must also cover the sticky cells so they stay opaque and consistent. */
+table tbody tr td:first-child,
+table tbody tr td:nth-child(2) {
+  background-clip: padding-box;
 }
