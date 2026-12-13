@@ -7,6 +7,7 @@ import ProfileSyncModal from './components/layout/ProfileSyncModal';
 import LandingPage from './components/layout/LandingPage';
 import { api, FALLBACK_PRICES } from './services/wareraApi';
 import { isRankScanning } from './services/rankStore';
+import { isIdleVisit } from './services/freshVisit';
 import { RECIPES } from './data/gameData';
 
 const DOSSIER_REFRESH_MS = 30 * 1000;
@@ -18,6 +19,7 @@ let ppMoneyFetchedAt = 0;
 export default function App() {
   const [apiToken, setApiToken] = useState(() => api.getToken());
   const [prices, setPrices] = useState(() => {
+    if (isIdleVisit()) return FALLBACK_PRICES;
     try {
       const saved = localStorage.getItem('warera_live_prices');
       if (saved) return JSON.parse(saved);
@@ -27,6 +29,7 @@ export default function App() {
   // The game's own money value of one PP, per item. This is the figure behind
   // the in-game profit estimate, so every profit in the app uses it.
   const [ppMoney, setPpMoney] = useState(() => {
+    if (isIdleVisit()) return {};
     try {
       const saved = localStorage.getItem('warera_pp_money');
       if (saved) return JSON.parse(saved);

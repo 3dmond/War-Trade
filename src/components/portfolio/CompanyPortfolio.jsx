@@ -47,6 +47,13 @@ import CountryFlagBadge from '../common/CountryFlagBadge';
 import { resolveCountry, getCountryFlag, getCountryName } from '../../data/wareraCountries';
 export { getCountryFlag, getCountryName };
 
+// Game stats can arrive as long decimals (72.0299999). Show them short.
+function shortStat(value, digits = 1) {
+  const number = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(number)) return '0';
+  return String(Number(number.toFixed(digits)));
+}
+
 // In-game Item Classification Theme resolver (FIFA Card Color Palette)
 // Purple: fish, heavyAmmo, cookedFish
 // Green: ammo, bread, steel, concrete, paper, oil, petroleum
@@ -1403,9 +1410,7 @@ export default function CompanyPortfolio({
                       <strong className="text-slate-900 font-mono">
                         {(activeCompany.economicsDailyPp || 0).toFixed(1)} PP/day
                       </strong>
-                      <span className="text-[9px] text-emerald-700 block font-semibold">
-                        Workers only, matches game
-                      </span>
+
                     </div>
                   </div>
                   <div className="flex justify-between items-center py-0.5 text-slate-600">
@@ -1718,16 +1723,16 @@ export default function CompanyPortfolio({
                                   <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Traits:</span>
                                     <strong className={b.traitBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
-                                      {b.traitBonus > 0 ? `+${b.traitBonus}%` : `${b.traitBonus}%`}
+                                      {b.traitBonus > 0 ? `+${shortStat(b.traitBonus)}%` : `${shortStat(b.traitBonus)}%`}
                                     </strong>
                                   </div>
                                 )}
 
                                 {b.hapBonus !== 0 && (
                                   <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
-                                    <span>Morale ({typeof w.happiness === 'number' ? w.happiness : 50}%):</span>
+                                    <span>Morale ({typeof w.happiness === 'number' ? shortStat(w.happiness) : 50}%):</span>
                                     <strong className={b.hapBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
-                                      {b.hapBonus > 0 ? `+${b.hapBonus}%` : `${b.hapBonus}%`}
+                                      {b.hapBonus > 0 ? `+${shortStat(b.hapBonus)}%` : `${shortStat(b.hapBonus)}%`}
                                     </strong>
                                   </div>
                                 )}
@@ -1736,7 +1741,7 @@ export default function CompanyPortfolio({
                                   <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-0.5 py-0.5">
                                     <span>Specialization:</span>
                                     <strong className={b.specBonus > 0 ? 'text-emerald-600' : 'text-red-500'}>
-                                      {b.specBonus > 0 ? `+${b.specBonus}%` : `${b.specBonus}%`}
+                                      {b.specBonus > 0 ? `+${shortStat(b.specBonus)}%` : `${shortStat(b.specBonus)}%`}
                                     </strong>
                                   </div>
                                 )}

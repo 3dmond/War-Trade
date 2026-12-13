@@ -37,7 +37,8 @@ function skillText(skills, key) {
   const value = typeof sk.value === 'number' ? sk.value : 0;
   const total = typeof sk.total === 'number' ? sk.total : 0;
   const tot = total > 0 ? total : value;
-  return `Lv ${level} (${value}/${tot})`;
+  // Show only the total for this level, for example "Lv 10 (200)".
+  return `Lv ${level} (${big(tot)})`;
 }
 
 function playerCountry(user) {
@@ -222,7 +223,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
   useEffect(() => {
     setSelfDossier(currentDossier || (currentUser ? { user: currentUser } : null));
   }, [currentDossier, currentUser]);
-  const [extras, setExtras] = useState([{ key: 'b', dossier: null, loading: false, error: '' }]);
+  const [extras, setExtras] = useState([{ key: 'p2', dossier: null, loading: false, error: '' }]);
 
   const summaries = useMemo(() => {
     const self = selfDossier ? summarizePlayer(selfDossier, ppMoney) : null;
@@ -244,16 +245,30 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
       });
   }
 
+  // Remove the player and close the gap, so the row shrinks with the group.
   function clear(key) {
-    setExtras((prev) => prev.map((slot) => (slot.key === key ? { ...slot, dossier: null, error: '' } : slot)));
+    setExtras((prev) => {
+      const left = prev.filter((slot) => slot.key !== key);
+      return left.length > 0 ? left : [{ key: 'p2', dossier: null, loading: false, error: '' }];
+    });
   }
 
+  // Up to four other players, so five in one view.
   const addSlot = () => {
-    if (extras.length >= 2) return;
-    setExtras((prev) => [...prev, { key: 'c', dossier: null, loading: false, error: '' }]);
+    if (extras.length >= 4) return;
+    setExtras((prev) => [...prev, { key: `p${Date.now().toString(36)}`, dossier: null, loading: false, error: '' }]);
   };
 
+  const allFilled = extras.every((slot) => slot.dossier);
+  const canAdd = extras.length < 4 && allFilled;
   const columns = 1 + extras.length;
+  const gridClass = columns >= 5
+    ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-5'
+    : columns === 4
+      ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4'
+      : columns === 3
+        ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'
+        : 'grid-cols-1 sm:grid-cols-2';
   const bestByRow = ROWS.map((row) => {
     if (!row.get || !row.best) return null;
     const values = summaries.map((summary) => (summary ? row.get(summary) : null));
@@ -265,7 +280,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
 
   return (
     <div className="space-y-3">
-      <div className={`grid gap-3 ${columns === 3 ? 'md:grid-cols-3' : 'sm:grid-cols-2'}`}>
+      <div className={`grid gap-3 ${gridClass}`}>
         <PlayerCard dossier={selfDossier} label="You" />
         {extras.map((slot, index) => (
           <div key={slot.key} className="space-y-2">
@@ -288,18 +303,18 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
         ))}
       </div>
 
-      {extras.length < 2 && (
+      {canAdd && (
         <button
           type="button"
           onClick={addSlot}
           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-slate-300 text-[11px] font-bold text-slate-500 hover:border-amber-400 hover:text-amber-700"
         >
-          <Plus className="w-3.5 h-3.5" /> Add a third player
+          <Plus className="w-3.5 h-3.5" /> Add a {['third', 'fourth', 'fifth'][extras.length - 1]} player
         </button>
       )}
 
       {summaries.filter(Boolean).length === 0 ? (
-        <p className="text-xs text-slate-500">Connect a player, then search two more players to compare.</p>
+        <p className="text-xs text-slate-500">Connect a player, then search up to four more players to compare.</p>
       ) : (
         <div className="border border-slate-200 rounded-xl overflow-hidden bg-white overflow-x-auto">
           <table className="w-full text-xs min-w-[560px]">

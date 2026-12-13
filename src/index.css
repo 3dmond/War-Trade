@@ -200,3 +200,28 @@ a[href*="tradingview.com"],
   pointer-events: none !important;
 }
 
+
+/* Keep the first two columns (rank/id and the main name) visible while scrolling wide tables. */
+table thead tr th:first-child,
+table tbody tr td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 40;
+  width: 4rem;
+  background: #f8fafc;
+}
+table tbody tr td:first-child {
+  background: transparent;
+  z-index: 30;
+}
+table thead tr th:nth-child(2),
+table tbody tr td:nth-child(2) {
+  position: sticky;
+  left: 4rem;
+  z-index: 39;
+  background: #f8fafc;
+}
+table tbody tr td:nth-child(2) {
+  background: transparent;
+  z-index: 29;
+}

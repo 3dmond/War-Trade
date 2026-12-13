@@ -22,6 +22,18 @@ import { getWorkerRatePerPp, getWorkerIndividualBonusBreakdown } from '../../dat
 import { getCountryFlagTheme } from '../../data/countryFlagColors';
 
 /**
+ * Show a game number in a short form. The game sends long decimals such as
+ * 72.0299999, which break the card layout. Keep at most one decimal, and no
+ * trailing zero.
+ */
+function shortStat(value, digits = 1) {
+  const number = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(number)) return '0';
+  const rounded = Number(number.toFixed(digits));
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+/**
  * Sleek Futuristic AI Robot Avatar Component
  * Used as a placeholder for AI line workers who do not have an in-game profile picture.
  * - Male: High-tech Electric Blue cybernetic visor, power diodes, and circuit traces.
@@ -610,7 +622,7 @@ export default function EmployeeFifaCard({
               onClick={() => setExpandedStat(expandedStat === 'prod' ? null : 'prod')}
             >
               <span className="text-[15px] sm:text-[16px] font-black text-slate-950 tracking-tight tabular-nums shrink-0">
-                {totalProd}
+                {shortStat(totalProd)}
               </span>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-black text-amber-950 uppercase tracking-wider font-sans">
@@ -632,7 +644,7 @@ export default function EmployeeFifaCard({
               onClick={() => setExpandedStat(expandedStat === 'luck' ? null : 'luck')}
             >
               <span className="text-[15px] sm:text-[16px] font-black text-slate-950 tracking-tight tabular-nums shrink-0">
-                {totalLuck}
+                {shortStat(totalLuck)}
               </span>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-black text-amber-950 uppercase tracking-wider font-sans">
@@ -654,7 +666,7 @@ export default function EmployeeFifaCard({
               onClick={() => setExpandedStat(expandedStat === 'hap' ? null : 'hap')}
             >
               <span className="text-[15px] sm:text-[16px] font-black text-slate-950 tracking-tight tabular-nums shrink-0">
-                {happiness}%
+                {shortStat(happiness)}%
               </span>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-black text-amber-950 uppercase tracking-wider font-sans">
@@ -699,7 +711,7 @@ export default function EmployeeFifaCard({
               onClick={() => setExpandedStat(expandedStat === 'resp' ? null : 'resp')}
             >
               <span className="text-[15px] sm:text-[16px] font-black text-slate-950 tracking-tight tabular-nums shrink-0">
-                {totalResp}
+                {shortStat(totalResp)}
               </span>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-black text-amber-950 uppercase tracking-wider font-sans">
@@ -721,7 +733,7 @@ export default function EmployeeFifaCard({
               onClick={() => setExpandedStat(expandedStat === 'pot' ? null : 'pot')}
             >
               <span className="text-[15px] sm:text-[16px] font-black text-slate-950 tracking-tight tabular-nums shrink-0">
-                {potential}/{potentialMax || 8}
+                {shortStat(potential)}/{shortStat(potentialMax || 8)}
               </span>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-black text-amber-950 uppercase tracking-wider font-sans">
@@ -746,15 +758,15 @@ export default function EmployeeFifaCard({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-sans font-bold text-xs text-[#2a1a02] border-b border-[#875c12]/20 pb-1">
                     <span>⛏️ Production Stat Breakdown</span>
-                    <span className="font-mono font-black text-amber-950">Total: {totalProd}</span>
+                    <span className="font-mono font-black text-amber-950">Total: {shortStat(totalProd)}</span>
                   </div>
                   <div className="flex justify-between text-[11px]">
                     <span>Base Production:</span>
-                    <strong>{baseProd}</strong>
+                    <strong>{shortStat(baseProd)}</strong>
                   </div>
                   <div className="flex justify-between text-[11px]">
                     <span>Trained Skill:</span>
-                    <strong className="text-emerald-900 font-bold">+{trainedProd}</strong>
+                    <strong className="text-emerald-900 font-bold">+{shortStat(trainedProd)}</strong>
                   </div>
                   {toolProdBonus > 0 && (
                     <div className="flex justify-between text-[11px]">
@@ -764,7 +776,7 @@ export default function EmployeeFifaCard({
                   )}
                   <div className="pt-1 border-t border-[#875c12]/20 flex justify-between font-bold text-[11px]">
                     <span>Effective Production Output:</span>
-                    <span className="text-[#2a1a02] font-black">{totalProd} PP</span>
+                    <span className="text-[#2a1a02] font-black">{shortStat(totalProd)} PP</span>
                   </div>
                 </div>
               )}
@@ -774,15 +786,15 @@ export default function EmployeeFifaCard({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-sans font-bold text-xs text-[#2a1a02] border-b border-[#875c12]/20 pb-1">
                     <span>🍀 Luck Stat Breakdown</span>
-                    <span className="font-mono font-black text-amber-950">Total: {totalLuck}</span>
+                    <span className="font-mono font-black text-amber-950">Total: {shortStat(totalLuck)}</span>
                   </div>
                   <div className="flex justify-between text-[11px]">
                     <span>Base Luck:</span>
-                    <strong>{baseLuck}</strong>
+                    <strong>{shortStat(baseLuck)}</strong>
                   </div>
                   <div className="flex justify-between text-[11px]">
                     <span>Trained Luck:</span>
-                    <strong className="text-emerald-900 font-bold">+{trainedLuck}</strong>
+                    <strong className="text-emerald-900 font-bold">+{shortStat(trainedLuck)}</strong>
                   </div>
                   <p className="text-[10px] text-[#4d3408] pt-1 border-t border-[#875c12]/20 font-sans">
                     Governs critical procs and bonus commodity yield during daily production cycles.
@@ -795,7 +807,7 @@ export default function EmployeeFifaCard({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-sans font-bold text-xs text-[#2a1a02] border-b border-[#875c12]/20 pb-1">
                     <span>😊 Happiness Morale</span>
-                    <span className="font-mono font-black text-amber-950">{happiness}%</span>
+                    <span className="font-mono font-black text-amber-950">{shortStat(happiness)}%</span>
                   </div>
                   <div className="flex justify-between text-[11px]">
                     <span>Morale State:</span>
@@ -832,7 +844,7 @@ export default function EmployeeFifaCard({
                           <span>Owner Management</span>
                         </span>
                         <strong className="text-emerald-950 font-black">
-                          +{resolvedOwnerMgmtBonus}%
+                          +{shortStat(resolvedOwnerMgmtBonus)}%
                         </strong>
                       </div>
                     )}
@@ -845,7 +857,7 @@ export default function EmployeeFifaCard({
                           <span>Facility Manager{company?.manager?.username ? ` (${company.manager.username})` : ''}</span>
                         </span>
                         <strong className="text-emerald-950 font-black">
-                          +{resolvedFacilityManagerBonus}%
+                          +{shortStat(resolvedFacilityManagerBonus)}%
                         </strong>
                       </div>
                     )}
@@ -867,7 +879,7 @@ export default function EmployeeFifaCard({
                         <span>Core region</span>
                       </span>
                       <strong className={resolvedCoreBonus >= 0 ? "text-emerald-950 font-black" : "text-rose-950 font-black"}>
-                        {resolvedCoreBonus >= 0 ? `+${resolvedCoreBonus}%` : `${resolvedCoreBonus}%`}
+                        {resolvedCoreBonus >= 0 ? `+${shortStat(resolvedCoreBonus)}%` : `${shortStat(resolvedCoreBonus)}%`}
                       </strong>
                     </div>
 
@@ -877,7 +889,7 @@ export default function EmployeeFifaCard({
                         <span>Happiness</span>
                       </span>
                       <strong className={resolvedHapBonus >= 0 ? "text-emerald-950 font-black" : "text-rose-950 font-black"}>
-                        {resolvedHapBonus >= 0 ? `+${resolvedHapBonus}%` : `${resolvedHapBonus}%`}
+                        {resolvedHapBonus >= 0 ? `+${shortStat(resolvedHapBonus)}%` : `${shortStat(resolvedHapBonus)}%`}
                       </strong>
                     </div>
 
@@ -887,7 +899,7 @@ export default function EmployeeFifaCard({
                         <span>Tool</span>
                       </span>
                       <strong className={resolvedToolBonus >= 0 ? "text-emerald-950 font-black" : "text-rose-950 font-black"}>
-                        {resolvedToolBonus >= 0 ? `+${resolvedToolBonus}%` : `${resolvedToolBonus}%`}
+                        {resolvedToolBonus >= 0 ? `+${shortStat(resolvedToolBonus)}%` : `${shortStat(resolvedToolBonus)}%`}
                       </strong>
                     </div>
 
@@ -897,7 +909,7 @@ export default function EmployeeFifaCard({
                         <span>Specialization</span>
                       </span>
                       <strong className={resolvedSpecBonus >= 0 ? "text-emerald-950 font-black" : "text-rose-950 font-black"}>
-                        {resolvedSpecBonus >= 0 ? `+${resolvedSpecBonus}%` : `${resolvedSpecBonus}%`}
+                        {resolvedSpecBonus >= 0 ? `+${shortStat(resolvedSpecBonus)}%` : `${shortStat(resolvedSpecBonus)}%`}
                       </strong>
                     </div>
 
@@ -908,7 +920,7 @@ export default function EmployeeFifaCard({
                           <span className="capitalize">{tc.source}</span>
                         </span>
                         <strong className="text-emerald-950 font-black">
-                          +{tc.percent}%
+                          +{shortStat(tc.percent)}%
                         </strong>
                       </div>
                     ))}
@@ -917,7 +929,7 @@ export default function EmployeeFifaCard({
                       <span className="text-[#2a1a02] font-sans uppercase tracking-wider font-extrabold">Total</span>
                       <strong className="text-[#2a1a02] font-mono font-black text-xs flex items-center gap-0.5">
                         <span>⛏️</span>
-                        <span>{resolvedCalculatedTotal >= 0 ? `+${resolvedCalculatedTotal}%` : `${resolvedCalculatedTotal}%`}</span>
+                        <span>{resolvedCalculatedTotal >= 0 ? `+${shortStat(resolvedCalculatedTotal)}%` : `${shortStat(resolvedCalculatedTotal)}%`}</span>
                       </strong>
                     </div>
                   </div>
@@ -929,15 +941,15 @@ export default function EmployeeFifaCard({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-sans font-bold text-xs text-[#2a1a02] border-b border-[#875c12]/20 pb-1">
                     <span>🛡️ Responsibility & Roles</span>
-                    <span className="font-mono font-black text-amber-950">Tier {totalResp}</span>
+                    <span className="font-mono font-black text-amber-950">Tier {shortStat(totalResp)}</span>
                   </div>
                   <div className="flex justify-between text-[11px]">
                     <span>Base Responsibility:</span>
-                    <strong>{baseResp}</strong>
+                    <strong>{shortStat(baseResp)}</strong>
                   </div>
                   <div className="flex justify-between text-[11px]">
                     <span>Trained Responsibility:</span>
-                    <strong className="text-emerald-900">+{trainedResp}</strong>
+                    <strong className="text-emerald-900">+{shortStat(trainedResp)}</strong>
                   </div>
                 </div>
               )}
@@ -947,7 +959,7 @@ export default function EmployeeFifaCard({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between font-sans font-bold text-xs text-[#2a1a02] border-b border-[#875c12]/20 pb-1">
                     <span>🌟 Training Potential</span>
-                    <span className="font-mono font-black text-amber-950">{potential} / {potentialMax || 8}</span>
+                    <span className="font-mono font-black text-amber-950">{shortStat(potential)} / {shortStat(potentialMax || 8)}</span>
                   </div>
                   <p className="text-[10px] text-[#4d3408] font-sans">
                     Reflects maximum growth capability and training slots remaining.
@@ -1201,13 +1213,13 @@ export function EmployeeProductionBreakdown({
                 </div>
                 <div className="flex justify-between text-slate-300">
                   <span>Base Production:</span>
-                  <strong className="text-white">{b.baseProdStat} PROD ({b.baseHourlyPp.toFixed(2)} PP/h)</strong>
+                  <strong className="text-white">{shortStat(b.baseProdStat)} PROD ({b.baseHourlyPp.toFixed(2)} PP/h)</strong>
                 </div>
                 {b.toolBonus !== 0 && (
                   <div className="flex justify-between text-slate-300">
                     <span>AnvilBreaker:</span>
                     <strong className={b.toolBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {b.toolBonus > 0 ? `+${b.toolBonus}%` : `${b.toolBonus}%`}
+                      {b.toolBonus > 0 ? `+${shortStat(b.toolBonus)}%` : `${shortStat(b.toolBonus)}%`}
                     </strong>
                   </div>
                 )}
@@ -1215,15 +1227,15 @@ export function EmployeeProductionBreakdown({
                   <div className="flex justify-between text-slate-300">
                     <span>Traits:</span>
                     <strong className={b.traitBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {b.traitBonus > 0 ? `+${b.traitBonus}%` : `${b.traitBonus}%`}
+                      {b.traitBonus > 0 ? `+${shortStat(b.traitBonus)}%` : `${shortStat(b.traitBonus)}%`}
                     </strong>
                   </div>
                 )}
                 {b.hapBonus !== 0 && (
                   <div className="flex justify-between text-slate-300">
-                    <span>Morale ({typeof worker.happiness === 'number' ? worker.happiness : 50}%):</span>
+                    <span>Morale ({typeof worker.happiness === 'number' ? shortStat(worker.happiness) : 50}%):</span>
                     <strong className={b.hapBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {b.hapBonus > 0 ? `+${b.hapBonus}%` : `${b.hapBonus}%`}
+                      {b.hapBonus > 0 ? `+${shortStat(b.hapBonus)}%` : `${shortStat(b.hapBonus)}%`}
                     </strong>
                   </div>
                 )}
@@ -1231,7 +1243,7 @@ export function EmployeeProductionBreakdown({
                   <div className="flex justify-between text-slate-300">
                     <span>Specialization:</span>
                     <strong className={b.specBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {b.specBonus > 0 ? `+${b.specBonus}%` : `${b.specBonus}%`}
+                      {b.specBonus > 0 ? `+${shortStat(b.specBonus)}%` : `${shortStat(b.specBonus)}%`}
                     </strong>
                   </div>
                 )}
@@ -1239,7 +1251,7 @@ export function EmployeeProductionBreakdown({
                   <div className="flex justify-between text-slate-300">
                     <span>Owner Management:</span>
                     <strong className={b.mgmtBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {b.mgmtBonus > 0 ? `+${b.mgmtBonus}%` : `${b.mgmtBonus}%`}
+                      {b.mgmtBonus > 0 ? `+${shortStat(b.mgmtBonus)}%` : `${shortStat(b.mgmtBonus)}%`}
                     </strong>
                   </div>
                 )}
@@ -1247,7 +1259,7 @@ export function EmployeeProductionBreakdown({
                   <div className="flex justify-between text-slate-300">
                     <span>Facility Manager:</span>
                     <strong className={b.managerBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {b.managerBonus > 0 ? `+${b.managerBonus}%` : `${b.managerBonus}%`}
+                      {b.managerBonus > 0 ? `+${shortStat(b.managerBonus)}%` : `${shortStat(b.managerBonus)}%`}
                     </strong>
                   </div>
                 )}
@@ -1255,14 +1267,14 @@ export function EmployeeProductionBreakdown({
                   <div className="flex justify-between text-slate-300">
                     <span>Regional Modifier:</span>
                     <strong className={b.regionalBonus > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                      {b.regionalBonus > 0 ? `+${b.regionalBonus}%` : `${b.regionalBonus}%`}
+                      {b.regionalBonus > 0 ? `+${shortStat(b.regionalBonus)}%` : `${shortStat(b.regionalBonus)}%`}
                     </strong>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-400 text-[10px] pt-1 border-t border-dashed border-slate-800">
                   <span># Calculation:</span>
                   <span className="text-slate-300 font-mono">
-                    {b.baseHourlyPp.toFixed(2)} PP/h × (1 {b.totalBonus >= 0 ? '+' : '-'} {Math.abs(b.totalBonus)}%) = {effHourlyPp.toFixed(2)} PP/h
+                    {b.baseHourlyPp.toFixed(2)} PP/h × (1 {b.totalBonus >= 0 ? '+' : '-'} {shortStat(Math.abs(b.totalBonus))}%) = {effHourlyPp.toFixed(2)} PP/h
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-300 pt-1 border-t border-slate-800 font-bold">

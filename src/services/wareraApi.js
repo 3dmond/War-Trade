@@ -319,16 +319,19 @@ export class WarEraService {
     if (!countryId) return { items: [], nextCursor: undefined };
     const input = { countryId, limit };
     if (cursor) input.cursor = cursor;
-    try {
-      const data = await this.callTrpc('user.getUsersByCountry', input);
-      return {
-        items: Array.isArray(data?.items) ? data.items : [],
-        nextCursor: data?.nextCursor || undefined
-      };
-    } catch (e) {
-      console.warn('Failed to fetch citizens:', e.message);
-      return { items: [], nextCursor: undefined };
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        const data = await this.callTrpc('user.getUsersByCountry', input);
+        return {
+          items: Array.isArray(data?.items) ? data.items : [],
+          nextCursor: data?.nextCursor || undefined
+        };
+      } catch (e) {
+        console.warn('Failed to fetch citizens:', e.message);
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      }
     }
+    return null;
   }
 
   /**
@@ -440,6 +443,37 @@ export class WarEraService {
     } catch (e) {
       return null;
     }
+  }
+
+  /**
+   * Net worth of many citizens, as one map { userId: wealth }.
+   * The game has no bulk wealth call, so users are read in small batches.
+   * A failed batch is skipped; the other citizens still load.
+   */
+  async getUsersWealth(userIds = []) {
+    const ids = [...new Set(userIds.filter(Boolean))];
+    const wealth = {};
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += 20) chunks.push(ids.slice(i, i + 20));
+    let index = 0;
+    const readChunks = async () => {
+      while (index < chunks.length) {
+        const chunk = chunks[index++];
+        try {
+          const rows = await this.callTrpcBatch(
+            chunk.map((userId) => ({ endpoint: 'user.getUserById', input: { userId } }))
+          );
+          rows.forEach((row, i) => {
+            const stats = row?.data?.stats?.wealth;
+            if (stats && typeof stats.total === 'number') wealth[chunk[i]] = stats;
+          });
+        } catch (e) {
+          console.warn('Could not read a net worth batch:', e.message);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, readChunks));
+    return wealth;
   }
 
   async getCompanyEmployees(companyId) {

@@ -31,6 +31,7 @@ function createState() {
     ...EMPTY,
     loaded: false,
     force: false,
+    cached: null,
     rankHistory: null,
     listeners: new Set(),
     queue: { p: [], c: [] },
@@ -63,9 +64,11 @@ async function runScan(state, country) {
   try {
     const ppMoney = await api.getPpMoneyValues();
     const before = state.rankHistory;
+    // A saved scan from an old visit can feed the scan without being shown.
+    const scanBase = state.force ? null : (state.snapshot || state.cached);
     const result = await scanCountry({
       country,
-      snapshot: state.force ? null : state.snapshot,
+      snapshot: scanBase,
       ppMoney,
       onProgress: (progress) => {
         state.progress = progress;
@@ -81,6 +84,7 @@ async function runScan(state, country) {
       }
     });
     state.snapshot = result;
+    state.cached = null;
     state.rankMaps = buildRankMaps(result);
     state.rankHistory = buildRankHistory(result);
     state.previousRanks = before;
@@ -103,7 +107,14 @@ function loadState(state, country) {
       readRankMeta(metaKey(country.id, 'names')),
       readRankMeta(metaKey(country.id, 'ranks'))
     ]).then(([cached, names, ranks]) => {
-      if (cached && !state.snapshot) state.snapshot = cached;
+      // Show a saved scan only while it is still current. An older scan feeds
+      // the live scan (recent citizens are kept) but is never shown as live.
+      const cacheAge = cached ? Date.now() - (cached.updatedAt || 0) : Infinity;
+      if (cached && !state.snapshot && cacheAge < FRESH_MS) {
+        state.snapshot = cached;
+      } else if (cached) {
+        state.cached = cached;
+      }
       if (names) state.names = { ...names, ...state.names };
       if (ranks) {
         state.rankHistory = ranks;
@@ -196,11 +207,25 @@ export function useCountryRank(country) {
     const state = getState(countryId);
     const listener = () => bump((v) => v + 1);
     state.listeners.add(listener);
+    // Every entry to the rank view starts a live scan, even when the last one
+    // is only a minute old. A scan that is already running is kept.
+    if (!state.scanning) state.force = true;
     loadState(state, latest.current);
     const timer = setInterval(() => startScan(state, latest.current), REFRESH_MS);
+    // A tab that comes back gets current rows, not the rows from before.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || state.scanning) return;
+      const age = state.snapshot ? Date.now() - (state.snapshot.updatedAt || 0) : Infinity;
+      if (age > FRESH_MS) {
+        state.force = true;
+        runScan(state, latest.current);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       state.listeners.delete(listener);
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [countryId]);
 

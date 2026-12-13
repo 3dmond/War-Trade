@@ -77,28 +77,19 @@ export function skillLevel(skills, key) {
   return num(skills?.[key]?.level);
 }
 
-const dossierCache = new Map();
-const CACHE_MS = 30 * 1000;
-
-export function clearPlayerCache() {
-  dossierCache.clear();
-}
-
-/** Light dossier: profile plus companies and their staff, without region or equipment lookups. */
-export async function loadPlayerDossier(userId, force = false) {
+/**
+ * Light dossier: profile plus companies and their staff, without region or
+ * equipment lookups. Every search reads live data, so a new search never
+ * shows a number from an earlier one.
+ */
+export async function loadPlayerDossier(userId) {
   if (!userId) return null;
-  if (!force) {
-    const hit = dossierCache.get(userId);
-    if (hit && Date.now() - hit.at < CACHE_MS) return hit.dossier;
-  }
   const [user, companies, equipment] = await Promise.all([
     api.getUserById(userId),
     api.getUserCompaniesLight(userId),
     api.getUserEquipment(userId)
   ]);
-  const dossier = { user, companies, equipment: equipment || null };
-  dossierCache.set(userId, { at: Date.now(), dossier });
-  return dossier;
+  return { user, companies, equipment: equipment || null };
 }
 
 export async function searchCitizens(text) {

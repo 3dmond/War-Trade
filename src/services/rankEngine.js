@@ -25,9 +25,9 @@ export const PLAYER_TTL_MS = 5 * 60 * 1000;
 
 // A batch call is one request against the API limit. 100 citizens per company
 // call and 150 companies per workforce call stay under the URL length limit.
-const CITIZEN_BATCH = 100;
+const CITIZEN_BATCH = 25;
 const WORKFORCE_BATCH = 150;
-const CONCURRENCY = 4;
+const CONCURRENCY = 2;
 const HISTORY_DEPTH = 100; // cases that keep a rank arrow
 
 export const AGE_PRESETS = [
@@ -57,12 +57,20 @@ export async function fetchCitizens(countryId, { onCount } = {}) {
   const ids = new Set();
   let cursor;
   do {
-    const page = await api.getUsersByCountryPage({ countryId, limit: 100, cursor });
-    (page?.items || []).forEach((row) => {
+    let page = null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      page = await api.getUsersByCountryPage({ countryId, limit: 100, cursor });
+      if (page) break;
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+    }
+    if (!page) {
+      throw new Error('Could not fetch the citizen list.');
+    }
+    (page.items || []).forEach((row) => {
       if (row?._id) ids.add(row._id);
     });
     onCount?.(ids.size);
-    cursor = page?.nextCursor;
+    cursor = page.nextCursor;
   } while (cursor);
   return [...ids];
 }
@@ -175,6 +183,9 @@ function buildPlayerRecord(userId, companyRows, ppMoney) {
       itemCode: rows[0]?.itemCode || null,
       workerCount: rows.length,
       dailyPp: round(rows.reduce((sum, w) => sum + w.dailyPp, 0), 2),
+      // Gross output value and the wages the company pays its workers.
+      dailyValue: round(rows.reduce((sum, w) => sum + w.dailyValue, 0), 2),
+      dailyWage: round(rows.reduce((sum, w) => sum + w.dailyWage, 0), 2),
       dailyProfit: round(workerProfit - managerDailyPay, 2),
       managerDailyPay: round(managerDailyPay, 2)
     });
@@ -189,6 +200,8 @@ function buildPlayerRecord(userId, companyRows, ppMoney) {
     workerCount: workers.length,
     dailyPp: round(companies.reduce((sum, c) => sum + c.dailyPp, 0), 2),
     dailyProfit: round(companies.reduce((sum, c) => sum + c.dailyProfit, 0), 2),
+    dailyRevenue: round(companies.reduce((sum, c) => sum + (c.dailyValue || 0), 0), 2),
+    dailySalary: round(companies.reduce((sum, c) => sum + (c.dailyWage || 0), 0), 2),
     companies,
     workers
   };
@@ -351,20 +364,37 @@ export function buildRankings(snapshot, filters = {}, workerMetric = 'production
       bestCompanyPpId: bestPp?.id || null
     };
   });
-  const workers = filterWorkers(snapshotWorkers(snapshot), filters);
-  const companies = snapshotCompanies(snapshot);
+  const allWorkers = snapshotWorkers(snapshot);
+  // Older saved scans carry no company revenue or wage totals, so rebuild
+  // them from the workers on the books.
+  const workerTotals = new Map();
+  allWorkers.forEach((w) => {
+    const item = workerTotals.get(w.companyId) || { value: 0, wage: 0 };
+    item.value += w.dailyValue || 0;
+    item.wage += w.dailyWage || 0;
+    workerTotals.set(w.companyId, item);
+  });
+  const workers = filterWorkers(allWorkers, filters);
+  const companies = snapshotCompanies(snapshot).map((c) => {
+    const totals = workerTotals.get(c.id);
+    return {
+      ...c,
+      dailyValue: typeof c.dailyValue === 'number' ? c.dailyValue : (totals?.value || 0),
+      dailyWage: typeof c.dailyWage === 'number' ? c.dailyWage : (totals?.wage || 0)
+    };
+  });
 
-  // The citizen board shows the top 30. A country with fewer than 50 citizens
-  // shows every citizen instead, so the small countries are not cut too short.
-  const citizenLimit = players.length < 50 ? players.length : 30;
-  const rankCitizens = (rows) => rows.slice(0, citizenLimit).map((row, i) => ({ ...row, rank: i + 1 }));
-  const rank = (rows) => rows.slice(0, 30).map((row, i) => ({ ...row, rank: i + 1 }));
+  // Show every citizen and company. The page paginates the list.
+  const rankCitizens = (rows) => rows.map((row, i) => ({ ...row, rank: i + 1 }));
+  const rank = (rows) => rows.map((row, i) => ({ ...row, rank: i + 1 }));
 
   const workerRows = rank(workers.slice().sort(byDesc(workerMetric === 'profit' ? 'dailyProfit' : 'dailyPp')));
 
   return {
     playerProduction: rankCitizens(players.slice().sort(byDesc('dailyPp'))),
     playerProfit: rankCitizens(players.slice().sort(byDesc('dailyProfit'))),
+    playerRevenue: rankCitizens(players.slice().sort(byDesc('dailyRevenue'))),
+    playerSalaries: rankCitizens(players.slice().sort(byDesc('dailySalary'))),
     // One workers board. The sort key follows the chosen filter, and both
     // production and profit stay in every row.
     workerRows,
@@ -422,8 +452,12 @@ export function buildRankHistory(snapshot) {
   const workers = snapshotWorkers(snapshot);
   return {
     updatedAt: Date.now(),
-    player: { production: top(players, 'dailyPp'), profit: top(players, 'dailyProfit') },
+    player: { production: top(players, 'dailyPp'), profit: top(players, 'dailyProfit'), revenue: top(players, 'dailyRevenue'), salaries: top(players, 'dailySalary') },
     worker: { production: top(workers, 'dailyPp'), profit: top(workers, 'dailyProfit') },
-    company: { profit: top(snapshotCompanies(snapshot), 'dailyProfit') }
+    company: {
+      profit: top(snapshotCompanies(snapshot), 'dailyProfit'),
+      revenue: top(snapshotCompanies(snapshot), 'dailyValue'),
+      salaries: top(snapshotCompanies(snapshot), 'dailyWage')
+    }
   };
 }

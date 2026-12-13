@@ -860,8 +860,6 @@ export default function StockExchangeListing({
                 <th className="py-3 px-3 text-center min-w-[80px]">Staff</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Concrete Invested</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Steel Invested</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Concrete Value</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Steel Value</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Stored Yield</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Total Worth</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Share</th>
@@ -1068,21 +1066,13 @@ export default function StockExchangeListing({
                       {/* Concrete Invested */}
                       <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
                         {concreteInvested.toLocaleString()}
+                        <span className="ml-1 text-emerald-600 text-[11px] font-semibold">({concreteVal.toFixed(0)} BTC)</span>
                       </td>
 
                       {/* Steel Invested */}
                       <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
                         {steelInvested.toLocaleString()}
-                      </td>
-
-                      {/* Concrete Value */}
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
-                        {concreteVal.toFixed(0)} BTC
-                      </td>
-
-                      {/* Steel Value */}
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono text-slate-700">
-                        {steelVal.toFixed(0)} BTC
+                        <span className="ml-1 text-emerald-600 text-[11px] font-semibold">({steelVal.toFixed(0)} BTC)</span>
                       </td>
 
                       {/* Stored Yield (no plus sign as it is always positive) */}
@@ -1091,7 +1081,7 @@ export default function StockExchangeListing({
                       </td>
 
                       {/* Total Worth */}
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono font-black text-slate-900">
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap font-mono font-black text-emerald-700">
                         {totalWorth.toFixed(1)} BTC
                       </td>
 

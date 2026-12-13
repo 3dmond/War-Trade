@@ -5,6 +5,13 @@ import { getTraitInfo } from '../../data/employeeTraits';
 import { getWorkerRatePerPp } from '../../data/marketMath';
 import { getCompanyTheme } from '../../data/companyThemes';
 
+// Game stats can arrive as long decimals (72.0299999). Show them short.
+function stat(value, digits = 1) {
+  const number = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return String(Number(number.toFixed(digits)));
+}
+
 export default function EmployeeAuditModal({
   isOpen = false,
   onClose,
@@ -134,7 +141,7 @@ export default function EmployeeAuditModal({
               </span>
               {happiness !== null && (
                 <span className={`text-[10px] font-mono font-bold px-2 py-0.5 border rounded ${happiness >= 50 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                  😊 {happiness}% Happiness
+                  😊 {stat(happiness)}% Happiness
                 </span>
               )}
             </div>
@@ -190,7 +197,7 @@ export default function EmployeeAuditModal({
                 </span>
                 {potential !== null && (
                   <span className="text-[11px] text-slate-700 font-bold bg-slate-100 px-2 py-0.5">
-                    Growth Potential: {potential} / {potentialMax || potential}
+                    Growth Potential: {stat(potential)} / {stat(potentialMax || potential)}
                   </span>
                 )}
               </div>
@@ -258,7 +265,7 @@ export default function EmployeeAuditModal({
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase">Skill Multiplier</span>
                   <strong className="text-emerald-700 font-bold block mt-0.5">
-                    {toolBroken ? '0%' : `+${toolItem.skills?.production ?? toolStatus?.bonusPercent ?? 0}%`} Production{toolBroken ? ' (broken)' : ''}
+                    {toolBroken ? '0%' : `+${stat(toolItem.skills?.production ?? toolStatus?.bonusPercent ?? 0)}%`} Production{toolBroken ? ' (broken)' : ''}
                   </strong>
                 </div>
               </div>
@@ -342,7 +349,7 @@ export default function EmployeeAuditModal({
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <span className="font-bold text-slate-800 uppercase text-xs">Happiness & Retention Breakdown</span>
                 <span className={`text-sm font-black ${happiness >= 50 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {happiness}%
+                  {stat(happiness)}%
                 </span>
               </div>
 

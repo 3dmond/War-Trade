@@ -5,6 +5,7 @@ import {
   Coins,
   Users,
   Building2,
+  Wallet,
   Loader2
 } from 'lucide-react';
 import { api } from '../../services/wareraApi';
@@ -17,11 +18,29 @@ import {
   snapshotWorkers
 } from '../../services/rankEngine';
 import { ensureNames, useCountryRank } from '../../services/rankStore';
+import { useCountryNetWorth } from '../../services/netWorthStore';
 import { getCountryFlag } from '../../data/wareraCountries';
 import { WARERA_COUNTRIES } from '../../data/wareraCountriesData';
 import { RECIPES } from '../../data/gameData';
 
+// The wealth parts a citizen can be ranked by. Total is the whole net worth.
+const NET_METRICS = [
+  { id: 'total', label: 'Total' },
+  { id: 'items', label: 'Items' },
+  { id: 'weapons', label: 'Weapons' },
+  { id: 'equipments', label: 'Equipment' },
+  { id: 'money', label: 'Cash' }
+];
+
 const BOARDS = [
+  {
+    id: 'playerNetWorth',
+    label: 'Citizen Net Worth',
+    short: 'Net worth',
+    icon: Wallet,
+    type: 'netWorth',
+    unit: 'BTC'
+  },
   {
     id: 'playerProduction',
     label: 'Citizen Production',
@@ -56,6 +75,24 @@ const BOARDS = [
     icon: Building2,
     type: 'company',
     metricKey: 'profit',
+    unit: 'per day'
+  },
+  {
+    id: 'playerRevenue',
+    label: 'Citizen Revenue',
+    short: 'Revenue',
+    icon: Coins,
+    type: 'playerMoney',
+    metric: 'dailyRevenue',
+    unit: 'per day'
+  },
+  {
+    id: 'playerSalaries',
+    label: 'Citizen Salaries',
+    short: 'Salaries',
+    icon: Wallet,
+    type: 'playerMoney',
+    metric: 'dailySalary',
     unit: 'per day'
   }
 ];
@@ -163,9 +200,13 @@ function EmptyState({ text }) {
 export default function RankPage({ currentUser }) {
   const [countries, setCountries] = useState([]);
   const [countryId, setCountryId] = useState(null);
-  const [boardId, setBoardId] = useState('playerProduction');
+  const [boardId, setBoardId] = useState('playerNetWorth');
+  // Which part of net worth the citizen board ranks by.
+  const [netMetric, setNetMetric] = useState('total');
   // One workers board, two sort filters. The same two columns stay on screen.
   const [workerMetric, setWorkerMetric] = useState('production');
+  const [pageStart, setPageStart] = useState(0);
+  const [prevNetRanks, setPrevNetRanks] = useState({});
   const [filters, setFilters] = useState({
     age: 'all',
     customMin: '',
@@ -237,18 +278,92 @@ export default function RankPage({ currentUser }) {
   };
 
   const board = BOARDS.find((b) => b.id === boardId) || BOARDS[0];
-  const rankings = useMemo(
-    () => buildRankings(snapshot, filters, workerMetric),
-    [snapshot, filters, workerMetric]
-  );
-  const rows = board.type === 'worker' ? (rankings.workerRows || []) : (rankings[boardId] || []);
-  const metricKey = board.type === 'worker' ? workerMetric : board.metricKey;
 
-  const allWorkers = useMemo(
-    () => (snapshot ? filterWorkers(snapshotWorkers(snapshot), filters) : []),
-    [snapshot, filters]
+  // Reset to the first page when the country or board changes.
+  useEffect(() => {
+    setPageStart(0);
+  }, [selectedCountry?.id, board?.id]);
+  const rankings = buildRankings(snapshot, filters, workerMetric);
+
+  // Net worth only loads while its board is open, so the normal scan stays light.
+  const citizenKey = snapshot ? Object.keys(snapshot.players || {}).sort().join(',') : '';
+  const citizenIds = useMemo(() => (citizenKey ? citizenKey.split(',') : []), [citizenKey]);
+  const { wealth, loading: wealthLoading, error: wealthError } = useCountryNetWorth(
+    scanCountryInfo?.id,
+    board.type === 'netWorth' ? citizenIds : []
   );
-  const nationalityOptions = useMemo(() => {
+  // Rank by total first, so other filters can show how far a citizen moves.
+  const totalRanks = useMemo(() => {
+    if (!snapshot) return {};
+    const map = {};
+    citizenIds
+      .map((id) => ({ id, value: typeof wealth?.[id]?.total === 'number' ? wealth[id].total : 0 }))
+      .sort((a, b) => b.value - a.value)
+      .forEach((row, index) => { map[row.id] = index + 1; });
+    return map;
+  }, [wealth, citizenIds]);
+
+  const netRows = useMemo(() => {
+    if (!snapshot) return [];
+    const list = [];
+    citizenIds.forEach((id) => {
+      const stats = wealth?.[id] || { total: 0, items: 0, weapons: 0, equipment: 0, cash: 0 };
+      const value = typeof stats[netMetric] === 'number' ? stats[netMetric] : 0;
+      list.push({ id, wealth: stats, value, totalRank: totalRanks[id] || null });
+    });
+    list.sort((a, b) => b.value - a.value);
+    return list.map((row, index) => ({ ...row, rank: index + 1 }));
+  }, [snapshot, wealth, citizenIds, netMetric, totalRanks]);
+
+  const rows = board.type === 'worker'
+    ? (rankings.workerRows || [])
+    : board.type === 'netWorth'
+      ? netRows
+      : (rankings[boardId] || []);
+  const pageSizeFor = (start) => {
+    if (start === 0) return 30;
+    if (start < 50) return 50 - start;
+    if (start < 1000) return 50;
+    return 100;
+  };
+  const pageSize = pageSizeFor(pageStart);
+  const pageEnd = Math.min(pageStart + pageSize, rows.length);
+  const visibleRows = rows.slice(pageStart, pageEnd);
+
+  const boundaries = [];
+  let boundaryCursor = 0;
+  while (boundaryCursor < rows.length) {
+    boundaries.push(boundaryCursor);
+    boundaryCursor += pageSizeFor(boundaryCursor);
+    if (boundaryCursor >= rows.length) break;
+  }
+  const prevStart = boundaries.filter((b) => b < pageStart).pop() ?? 0;
+
+  // Remember the net worth order before a fresh scan, so the next result can
+  // show how far each citizen moved.
+  // Remember the order before a fresh scan, so a later scan can show real moves.
+  // Do this only when a scan starts, not while rows stream in, to avoid false skips.
+  useEffect(() => {
+    if (board.type !== 'netWorth' || !scanning || netRows.length === 0) return;
+    const map = {};
+    netRows.forEach((row) => { map[row.id] = row.rank; });
+    setPrevNetRanks((prev) => ({ ...prev, [netMetric]: map }));
+  }, [scanning, board.type, netMetric]);
+  const metricKey = board.type === 'worker' ? workerMetric : (board.metricKey || board.metric);
+  // Revenue and salaries live in the player history bucket.
+  const historyType = board.type === 'companyMoney'
+    ? 'company'
+    : board.type === 'playerMoney'
+      ? 'player'
+      : board.type;
+  const historyMetric = board.type === 'companyMoney'
+    ? (board.metric === 'dailyWage' ? 'salaries' : 'revenue')
+    : board.type === 'playerMoney'
+      ? (board.metric === 'dailySalary' ? 'salaries' : 'revenue')
+      : metricKey;
+
+  const allWorkers = snapshot ? filterWorkers(snapshotWorkers(snapshot), filters) : [];
+  const nationalityOptions = (() => {
     const map = new Map();
     (snapshot ? snapshotWorkers(snapshot) : []).forEach((w) => {
       if (!w.nationalityId || map.has(w.nationalityId)) return;
@@ -259,28 +374,26 @@ export default function RankPage({ currentUser }) {
       });
     });
     return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
-  }, [snapshot]);
+  })();
 
-  const totals = useMemo(() => {
-    const players = snapshot ? snapshotPlayers(snapshot) : [];
-    return {
-      citizens: players.length,
-      workers: players.reduce((sum, p) => sum + (p.workerCount || 0), 0),
-      companies: players.reduce((sum, p) => sum + (p.companyCount || 0), 0),
-      profit: players.reduce((sum, p) => sum + (p.dailyProfit || 0), 0)
-    };
-  }, [snapshot]);
+  const playersForTotals = snapshot ? snapshotPlayers(snapshot) : [];
+  const totals = {
+    citizens: playersForTotals.length,
+    workers: playersForTotals.reduce((sum, p) => sum + (p.workerCount || 0), 0),
+    companies: playersForTotals.reduce((sum, p) => sum + (p.companyCount || 0), 0),
+    profit: playersForTotals.reduce((sum, p) => sum + (p.dailyProfit || 0), 0)
+  };
 
   // Names for the rows on screen. The shared store keeps them for next time.
   useEffect(() => {
     if (!snapshot || !selectedCountry?.id) return;
     const playerIds = new Set();
     const companyIds = new Set();
-    rows.forEach((row) => {
+    visibleRows.forEach((row) => {
       if (board.type === 'worker') {
         playerIds.add(row.ownerId);
         companyIds.add(row.companyId);
-      } else if (board.type === 'company') {
+      } else if (board.type === 'company' || board.type === 'companyMoney') {
         playerIds.add(row.ownerId);
         companyIds.add(row.id);
       } else {
@@ -290,12 +403,12 @@ export default function RankPage({ currentUser }) {
       }
     });
     ensureNames(selectedCountry.id, { players: [...playerIds], companies: [...companyIds] });
-  }, [snapshot, board.id, selectedCountry?.id, rows]);
+  }, [snapshot, board.id, selectedCountry?.id, visibleRows]);
 
   const playerName = (id) => names[`p:${id}`] || '…';
   const playerAvatar = (id) => names[`pa:${id}`] || '';
   const companyName = (id) => names[`c:${id}`] || '…';
-  const previousRank = (id) => previousRanks?.[board.type]?.[metricKey]?.[id] || null;
+  const previousRank = (id) => previousRanks?.[historyType]?.[historyMetric]?.[id] || null;
 
   const progressPct = progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
   const workerBoard = board.type === 'worker';
@@ -384,6 +497,33 @@ export default function RankPage({ currentUser }) {
           })}
         </div>
       </div>
+
+      {/* Net worth filters */}
+      {board.type === 'netWorth' && (
+        <div className="px-3 sm:px-5 pb-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-slate-500 font-semibold">Rank by</span>
+          {NET_METRICS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setNetMetric(m.id)}
+              className={`px-2.5 py-1 rounded-md font-semibold border transition ${
+                netMetric === m.id
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+          {wealthLoading && (
+            <span className="text-slate-400 flex items-center gap-1">
+              <Loader2 className="w-3 h-3 animate-spin" /> Reading net worth…
+            </span>
+          )}
+          <span className="text-slate-400 ml-auto">Each value in BTC</span>
+        </div>
+      )}
 
       {/* Worker filters */}
       {workerBoard && (
@@ -492,7 +632,20 @@ export default function RankPage({ currentUser }) {
           </div>
         )}
 
-        {snapshot && rows.length === 0 && !error && (
+        {board.type === 'netWorth' && rows.length === 0 && !error && (
+          <div className="flex items-center justify-center p-14 text-slate-500 text-sm gap-2 text-center">
+            {wealthError ? (
+              <span className="text-rose-600">{wealthError} Try another country.</span>
+            ) : (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                Reading live net worth for this country…
+              </>
+            )}
+          </div>
+        )}
+
+        {snapshot && rows.length === 0 && !error && board.type !== 'netWorth' && (
           <EmptyState
             text={workerBoard
               ? 'No workers match these filters. Widen the age, nationality or sex filter.'
@@ -503,6 +656,84 @@ export default function RankPage({ currentUser }) {
         {rows.length > 0 && (
           <div className="mt-1 bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
+              {board.type === 'netWorth' && (
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
+                    <tr>
+                      <th className="text-left px-3 py-2.5 w-14">Rank</th>
+                      <th className="text-left px-3 py-2.5">Citizen</th>
+                      {NET_METRICS.map((m) => (
+                        <th
+                          key={m.id}
+                          className={`text-right px-0 py-0 ${netMetric === m.id ? 'text-slate-900 bg-slate-100' : ''}`}
+                        >
+                          {/* The column head is a filter button too. */}
+                          <button
+                            type="button"
+                            onClick={() => setNetMetric(m.id)}
+                            aria-pressed={netMetric === m.id}
+                            title={`Rank citizens by ${m.label.toLowerCase()}`}
+                            className={`w-full px-3 py-2.5 text-right uppercase tracking-wide transition hover:text-slate-900 hover:bg-slate-100/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${netMetric === m.id ? 'font-bold' : ''}`}
+                          >
+                            {m.label}{netMetric === m.id && <span className="ml-1 text-slate-900">↓</span>}
+                          </button>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRows.map((row) => {
+                      const prevRank = prevNetRanks[netMetric]?.[row.id];
+                      const scanMoved = Boolean(prevRank && prevRank !== row.rank);
+                      const filterMoved = Boolean(netMetric !== 'total' && row.totalRank && row.totalRank !== row.rank);
+                      const highlight = scanMoved
+                        ? (prevRank > row.rank ? 'bg-emerald-50/70' : 'bg-rose-50/70')
+                        : (filterMoved ? (row.totalRank > row.rank ? 'bg-emerald-50/70' : 'bg-rose-50/70') : '');
+                      return (
+                      <tr key={row.id} className={`border-t border-slate-100 ${highlight || 'hover:bg-slate-50/70'}`}>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <RankBadge rank={row.rank} />
+                            {scanMoved && <RankMove previous={prevRank} rank={row.rank} />}
+                            {netMetric !== 'total' && row.totalRank && row.totalRank !== row.rank && (
+                              <span
+                                className={`text-[9px] font-bold font-mono ${row.totalRank > row.rank ? 'text-emerald-600' : 'text-rose-600'}`}
+                                title={`Was rank ${row.totalRank} on total net worth`}
+                              >
+                                {row.totalRank > row.rank ? `+${row.totalRank - row.rank}` : `-${row.rank - row.totalRank}`}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate max-w-[200px]">
+                                {playerName(row.id)}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
+                                <Flag code={selectedCountry?.code} />
+                                citizen
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        {NET_METRICS.map((m) => (
+                          <td
+                            key={m.id}
+                            className={`px-3 py-2 text-right font-mono ${netMetric === m.id ? 'font-bold text-emerald-700' : 'text-slate-600'}`}
+                          >
+                            {money(row.wealth[m.id])}
+                          </td>
+                        ))}
+                      </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+
               {board.type === 'player' && (
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
@@ -516,7 +747,7 @@ export default function RankPage({ currentUser }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row) => (
+                    {visibleRows.map((row) => (
                       <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
@@ -573,17 +804,33 @@ export default function RankPage({ currentUser }) {
                       <th className="text-left px-3 py-2.5">Worker</th>
                       <th className="text-left px-3 py-2.5">Owner</th>
                       <th className="text-left px-3 py-2.5">Company</th>
-                      <th className="text-right px-3 py-2.5">
-                        Production / day {workerMetric === 'production' && <span className="text-slate-900">↓</span>}
+                      <th className={`text-right px-0 py-0 ${workerMetric === 'production' ? 'bg-slate-100' : ''}`}>
+                        <button
+                          type="button"
+                          onClick={() => setWorkerMetric('production')}
+                          aria-pressed={workerMetric === 'production'}
+                          title="Sort workers by production"
+                          className={`w-full px-3 py-2.5 text-right uppercase tracking-wide transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${workerMetric === 'production' ? 'font-bold text-slate-900' : 'hover:text-slate-900'}`}
+                        >
+                          Production / day {workerMetric === 'production' && <span className="text-slate-900">↓</span>}
+                        </button>
                       </th>
                       <th className="text-right px-3 py-2.5">Wage / day</th>
-                      <th className="text-right px-3 py-2.5">
-                        Earns owner / day {workerMetric === 'profit' && <span className="text-slate-900">↓</span>}
+                      <th className={`text-right px-0 py-0 ${workerMetric === 'profit' ? 'bg-slate-100' : ''}`}>
+                        <button
+                          type="button"
+                          onClick={() => setWorkerMetric('profit')}
+                          aria-pressed={workerMetric === 'profit'}
+                          title="Sort workers by what they earn the owner"
+                          className={`w-full px-3 py-2.5 text-right uppercase tracking-wide transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${workerMetric === 'profit' ? 'font-bold text-slate-900' : 'hover:text-slate-900'}`}
+                        >
+                          Earns owner / day {workerMetric === 'profit' && <span className="text-slate-900">↓</span>}
+                        </button>
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row) => (
+                    {visibleRows.map((row) => (
                       <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
@@ -645,7 +892,7 @@ export default function RankPage({ currentUser }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row) => (
+                    {visibleRows.map((row) => (
                       <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
@@ -678,7 +925,133 @@ export default function RankPage({ currentUser }) {
                   </tbody>
                 </table>
               )}
+
+              {board.type === 'playerMoney' && (
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
+                    <tr>
+                      <th className="text-left px-3 py-2.5 w-14">Rank</th>
+                      <th className="text-left px-3 py-2.5">Citizen</th>
+                      <th className="text-right px-3 py-2.5">
+                        {board.metric === 'dailyRevenue' ? 'Revenue / day' : 'Salaries / day'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRows.map((row) => (
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <RankBadge rank={row.rank} />
+                            <RankMove previous={previousRank(row.id)} rank={row.rank} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate max-w-[170px]">
+                                {playerName(row.id)}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
+                                <Flag code={selectedCountry?.code} />
+                                citizen
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
+                          {money(row[board.metric])}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+
+              {board.type === 'companyMoney' && (
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
+                    <tr>
+                      <th className="text-left px-3 py-2.5 w-14">Rank</th>
+                      <th className="text-left px-3 py-2.5">Company</th>
+                      <th className="text-left px-3 py-2.5">Owner</th>
+                      <th className="text-left px-3 py-2.5">Product</th>
+                      <th className="text-right px-3 py-2.5">Workers</th>
+                      <th className="text-right px-3 py-2.5">
+                        {board.metric === 'dailyValue' ? 'Revenue / day' : 'Salaries / day'}
+                      </th>
+                      <th className="text-right px-3 py-2.5">Profit / day</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRows.map((row) => (
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <RankBadge rank={row.rank} />
+                            <RankMove previous={previousRank(row.id)} rank={row.rank} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 font-bold text-slate-900">
+                          <div className="truncate max-w-[200px]">{companyName(row.id)}</div>
+                        </td>
+                        <td className="px-3 py-2 text-slate-700">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Avatar src={playerAvatar(row.ownerId)} name={playerName(row.ownerId)} size="w-5 h-5" />
+                            <span className="truncate max-w-[140px]">{playerName(row.ownerId)}</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{ITEM_NAMES[row.itemCode] || row.itemCode || '—'}</td>
+                        <td className="px-3 py-2 text-right font-mono">{row.workerCount}</td>
+                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
+                          {money(row[board.metric])}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono font-bold ${moneyTone(row.dailyProfit)}`}>
+                          {money(row.dailyProfit)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
+            {rows.length > 30 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-slate-200 bg-slate-50 text-xs">
+                <span className="text-slate-500 font-mono">
+                  Showing {pageStart + 1}–{pageEnd} of {rows.length}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {pageStart > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPageStart(prevStart)}
+                      className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    >
+                      Previous
+                    </button>
+                  )}
+                  {pageStart > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPageStart(0)}
+                      className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    >
+                      Top 30
+                    </button>
+                  )}
+                  {pageEnd < rows.length && (
+                    <button
+                      type="button"
+                      onClick={() => setPageStart(pageEnd)}
+                      className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    >
+                      Next {pageSizeFor(pageEnd) > 0 ? pageSizeFor(pageEnd) : 100}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

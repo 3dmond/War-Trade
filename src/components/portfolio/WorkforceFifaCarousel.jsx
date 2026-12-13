@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { X, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import EmployeeFifaCard from './EmployeeFifaCard';
 
 /**
@@ -38,8 +37,7 @@ export default function WorkforceFifaCarousel({
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [shineKey, setShineKey] = useState(0);
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1024);
-  const [popupWorker, setPopupWorker] = useState(null);
-  
+
   const animTimerRef = useRef(null);
   const touchStartXRef = useRef(0);
   const touchStartYRef = useRef(0);
@@ -250,12 +248,7 @@ export default function WorkforceFifaCarousel({
               style={cardStyle}
             >
               <div 
-                className={`relative rounded-2xl overflow-hidden drop-shadow-[0_20px_45px_rgba(0,0,0,0.85)] ${isCenter ? 'cursor-pointer hover:brightness-105 active:scale-[0.99] transition-transform' : ''}`}
-                onClick={() => {
-                  if (isCenter) {
-                    setPopupWorker(worker);
-                  }
-                }}
+                className={`relative rounded-2xl overflow-hidden drop-shadow-[0_20px_45px_rgba(0,0,0,0.85)] ${isCenter ? 'hover:brightness-105 transition-transform' : ''}`}
               >
                 {/* FIFA Metallic Gold Light Beam Sweep across active center card */}
                 {isCenter && shineKey > 0 && (
@@ -270,14 +263,6 @@ export default function WorkforceFifaCarousel({
                   onSelectCompany={onSelectCompany}
                   ppMoney={ppMoney}
                 />
-
-                {/* Center card click hint (mobile & desktop) */}
-                {isCenter && (
-                  <div className="absolute top-2 right-2 z-40 bg-black/60 backdrop-blur-xs text-amber-300 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border border-amber-400/30 flex items-center gap-1 shadow-sm">
-                    <Eye className="w-2.5 h-2.5" />
-                    <span>Inspect</span>
-                  </div>
-                )}
 
                 {/* Click shield for side cards: one-tap switch into center */}
                 {!isCenter && (
@@ -318,7 +303,7 @@ export default function WorkforceFifaCarousel({
               ))}
             </div>
             <span className="text-[10px] font-mono text-slate-400">
-              Swipe left/right to slide • Tap card to inspect
+              Swipe left/right to slide
             </span>
           </div>
 
@@ -356,77 +341,6 @@ export default function WorkforceFifaCarousel({
         </div>
       )}
 
-      {/* FRONT PUSH MODAL POPUP VIEW (ON CLICK CENTER CARD) */}
-      {popupWorker && (
-        <div 
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => setPopupWorker(null)}
-        >
-          <div 
-            className="relative max-w-[370px] w-full my-auto animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Top Close 'X' Button */}
-            <button
-              type="button"
-              onClick={() => setPopupWorker(null)}
-              className="absolute -top-3.5 -right-3.5 z-50 w-9 h-9 rounded-full bg-slate-900 border-2 border-amber-400 text-white shadow-2xl flex items-center justify-center cursor-pointer hover:bg-slate-800 active:scale-90 transition"
-              title="Close worker view"
-              aria-label="Close"
-            >
-              <X className="w-5 h-5 text-amber-300" />
-            </button>
-
-            {/* Front 1:1 Full-scale FIFA Card */}
-            <EmployeeFifaCard
-              worker={popupWorker}
-              company={company}
-              portfolioWorkers={portfolioWorkers}
-              portfolioCompanies={portfolioCompanies}
-              ppMoney={ppMoney}
-              onSelectCompany={(compId) => {
-                setPopupWorker(null);
-                onSelectCompany?.(compId);
-              }}
-            />
-
-            {/* Navigator inside popup when multiple workers */}
-            {totalWorkers > 1 && (
-              <div className="flex items-center justify-between pt-3 px-1 text-xs font-mono">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prevIdx = (currentIndex - 1 + totalWorkers) % totalWorkers;
-                    handleSelectWorker(prevIdx);
-                    setPopupWorker(workers[prevIdx]);
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-500/40 text-amber-300 font-bold hover:bg-slate-800 active:scale-95 transition cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>Prev</span>
-                </button>
-
-                <span className="text-slate-300 font-bold">
-                  {currentIndex + 1} / {totalWorkers}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextIdx = (currentIndex + 1) % totalWorkers;
-                    handleSelectWorker(nextIdx);
-                    setPopupWorker(workers[nextIdx]);
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-500/40 text-amber-300 font-bold hover:bg-slate-800 active:scale-95 transition cursor-pointer"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
     </div>
   );
