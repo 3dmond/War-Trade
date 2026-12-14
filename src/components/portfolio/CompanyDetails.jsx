@@ -7,7 +7,6 @@ import {
   Banknote,
   HandCoins,
   Coins,
-  Anvil,
   User,
   Boxes,
   ShieldCheck,
@@ -287,13 +286,7 @@ export default function CompanyDetails({ company, theme, onBack }) {
         ) : null}
 
         {/* Daily flow */}
-        <div className="mt-10 sm:mt-12 grid grid-cols-2 lg:grid-cols-5 gap-x-6 sm:gap-x-10 gap-y-10">
-          <Stat
-            icon={<Anvil className="w-6 h-6" />}
-            label="Daily production"
-            value={<>{Number(company.economicsDailyPp || 0).toFixed(1)}<span className="text-[10px] font-bold text-slate-400 ml-1">PP</span></>}
-            size="text-xl sm:text-2xl"
-          />
+        <div className="mt-10 sm:mt-12 grid grid-cols-2 lg:grid-cols-4 gap-x-6 sm:gap-x-10 gap-y-10">
           <Stat
             icon={<ItemIcon itemCode={itemCode} size={24} />}
             label="Output yield"
@@ -304,8 +297,7 @@ export default function CompanyDetails({ company, theme, onBack }) {
           <Stat
             icon={<Banknote className="w-6 h-6" />}
             label="Gross revenue"
-            value={<Btc>+{grossRevenue.toFixed(2)}</Btc>}
-            tone={moneyTone(grossRevenue)}
+            value={<span className="text-amber-600"><Btc>+{grossRevenue.toFixed(2)}</Btc></span>}
             size="text-xl sm:text-2xl"
           />
           <Stat
@@ -464,9 +456,8 @@ export default function CompanyDetails({ company, theme, onBack }) {
           <Stat
             icon={<Banknote className="w-6 h-6" />}
             label="Gross revenue"
-            value={<Btc>+{grossRevenue.toFixed(2)}</Btc>}
+            value={<span className="text-amber-600"><Btc>+{grossRevenue.toFixed(2)}</Btc></span>}
             sub="a day"
-            tone={moneyTone(grossRevenue)}
             size="text-lg sm:text-2xl"
           />
           <Stat

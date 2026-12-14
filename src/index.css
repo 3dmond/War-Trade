@@ -247,3 +247,34 @@ table tbody tr td:first-child,
 table tbody tr td:nth-child(2) {
   background-clip: padding-box;
 }
+
+/* Companies listing: a slim rank column and a capped name column keep the
+   frozen block small, so the next one or two columns still read in full. */
+table.companies-table thead tr th:first-child,
+table.companies-table tbody tr td:first-child {
+  width: 3.5rem;
+  min-width: 3.5rem;
+  max-width: 3.5rem;
+}
+table.companies-table thead tr th:nth-child(2),
+table.companies-table tbody tr td:nth-child(2) {
+  left: 3.5rem;
+  width: 13.5rem;
+  min-width: 13.5rem;
+  max-width: 13.5rem;
+  overflow: hidden;
+}
+/* Small screens: no frozen columns, so every column scrolls into full view. */
+@media (max-width: 767px) {
+  table.companies-table thead tr th:first-child,
+  table.companies-table tbody tr td:first-child,
+  table.companies-table thead tr th:nth-child(2),
+  table.companies-table tbody tr td:nth-child(2) {
+    position: static;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    border-right: 0;
+    padding-right: 0.75rem;
+  }
+}

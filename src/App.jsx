@@ -54,11 +54,28 @@ export default function App() {
   const [terminalItemCode, setTerminalItemCode] = useState('ammo');
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
 
+  // Keep one browser history entry per tab, so Back returns to the previous
+  // tab instead of leaving the whole site.
+  const changeTab = (tab) => {
+    if (tab === activeTab) return;
+    window.history.pushState({ warEraTab: tab }, '');
+    setActiveTab(tab);
+  };
+
+  useEffect(() => {
+    const onPop = (event) => {
+      const tab = event.state?.warEraTab;
+      setActiveTab(tab || 'portfolio');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const handleNavigateToTerminal = (itemCode) => {
     if (itemCode) {
       setTerminalItemCode(itemCode);
     }
-    setActiveTab('terminal');
+    changeTab('terminal');
   };
 
   // Compute live effective market spot prices directly from the real order book
@@ -224,7 +241,7 @@ export default function App() {
         onDisconnect={handleDisconnect}
         onSwitchUser={handleSwitchUser}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={changeTab}
       />
 
       {/* Main Full-Height Viewport */}

@@ -530,6 +530,42 @@ export default function CompanyPortfolio({
   // Portfolio section: 'companies' (the portfolio itself) | 'compare' (citizen comparison)
   const [section, setSection] = useState('companies');
 
+  // Every portfolio view gets its own browser history entry, so Back moves
+  // one step inside the app instead of leaving the whole site.
+  const openCompanyDetails = (compId) => {
+    window.history.pushState({ warEraView: 'details', companyId: compId }, '');
+    setSelectedCompanyId(compId);
+    setViewMode('details');
+  };
+
+  const closeCompanyDetails = () => {
+    if (window.history.state?.warEraView === 'details') {
+      window.history.back();
+    } else {
+      setViewMode('listing');
+    }
+  };
+
+  const changeSection = (next) => {
+    if (next === section) return;
+    window.history.pushState({ warEraView: 'section', section: next }, '');
+    setSection(next);
+  };
+
+  useEffect(() => {
+    const onPop = (event) => {
+      const state = event.state || {};
+      const isDetails = state.warEraView === 'details';
+      setViewMode(isDetails ? 'details' : 'listing');
+      setSection(state.warEraView === 'section' ? state.section : 'companies');
+      if (isDetails && state.companyId) {
+        setSelectedCompanyId(state.companyId);
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   // Always scroll to top of page when opening or switching company details
   useEffect(() => {
     if (viewMode === 'details') {
@@ -1228,7 +1264,7 @@ export default function CompanyPortfolio({
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
           <button
             type="button"
-            onClick={() => setSection('companies')}
+            onClick={() => changeSection('companies')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
               section === 'companies' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
@@ -1237,7 +1273,7 @@ export default function CompanyPortfolio({
           </button>
           <button
             type="button"
-            onClick={() => setSection('workers')}
+            onClick={() => changeSection('workers')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
               section === 'workers' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
@@ -1246,7 +1282,7 @@ export default function CompanyPortfolio({
           </button>
           <button
             type="button"
-            onClick={() => setSection('compare')}
+            onClick={() => changeSection('compare')}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
               section === 'compare' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
@@ -1272,8 +1308,7 @@ export default function CompanyPortfolio({
           ppMoney={ppMoney}
           priceChanges24h={priceChanges24h}
           onSelectCompany={(compId) => {
-            setSelectedCompanyId(compId);
-            setViewMode('details');
+            openCompanyDetails(compId);
             window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
             if (topRef.current?.parentElement) {
               topRef.current.parentElement.scrollTop = 0;
@@ -1288,7 +1323,7 @@ export default function CompanyPortfolio({
         <CompanyDetails
           company={activeCompany}
           theme={activeTheme}
-          onBack={() => setViewMode('listing')}
+          onBack={closeCompanyDetails}
         />
       )}
 

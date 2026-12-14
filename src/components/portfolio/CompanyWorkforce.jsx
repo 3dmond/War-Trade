@@ -21,45 +21,34 @@ import { getCountryFlag, getCountryName } from '../../data/wareraCountries';
 import GoldCoin from '../common/GoldCoin';
 
 /**
- * Gender aware "no profile picture" face icon.
- * Neutral gradient plate + simple silhouette, like a social media account placeholder.
+ * Gender aware "no profile picture" icon: a plain silhouette with no plate.
+ * Male is blue, female is pink.
  */
 export function FaceAvatar({ gender = 'male', size = 44, className = '' }) {
   const isFemale = String(gender).toLowerCase() === 'female';
-  const uid = useMemo(() => `face-${Math.random().toString(36).slice(2, 9)}`, []);
+  const tone = isFemale ? '#ec4899' : '#3b82f6';
+  const hairTone = isFemale ? '#be185d' : tone;
 
   return (
     <div
-      className={`relative shrink-0 rounded-full overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 ring-1 ring-slate-200 ${className}`}
+      className={`shrink-0 ${className}`}
       style={{ width: size, height: size }}
       title={isFemale ? 'Female worker' : 'Male worker'}
     >
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full">
-        <defs>
-          <linearGradient id={`${uid}-body`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#cbd5e1" />
-            <stop offset="100%" stopColor="#94a3b8" />
-          </linearGradient>
-          <linearGradient id={`${uid}-head`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#e2e8f0" />
-            <stop offset="100%" stopColor="#b6c2d1" />
-          </linearGradient>
-        </defs>
-        <circle cx="32" cy="32" r="32" fill="transparent" />
         {isFemale ? (
           <g>
-            <path d="M18 62 C18 46, 25 40, 32 40 C39 40, 46 46, 46 62 Z" fill={`url(#${uid}-body)`} />
-            <ellipse cx="32" cy="27" rx="11" ry="13" fill={`url(#${uid}-head)`} />
+            <path d="M18 62 C18 46, 25 40, 32 40 C39 40, 46 46, 46 62 Z" fill={tone} />
+            <ellipse cx="32" cy="27" rx="11" ry="13" fill={tone} />
             <path
               d="M20 27 C19 13, 45 13, 44 27 C44 34, 42 40, 39 43 C38 37, 37 34, 35 33 C28 33, 26 37, 25 43 C22 40, 20 34, 20 27 Z"
-              fill="#94a3b8"
-              opacity="0.55"
+              fill={hairTone}
             />
           </g>
         ) : (
           <g>
-            <path d="M17 62 C17 46, 24 39, 32 39 C40 39, 47 46, 47 62 Z" fill={`url(#${uid}-body)`} />
-            <ellipse cx="32" cy="26" rx="12" ry="13.5" fill={`url(#${uid}-head)`} />
+            <path d="M17 62 C17 46, 24 39, 32 39 C40 39, 47 46, 47 62 Z" fill={tone} />
+            <ellipse cx="32" cy="26" rx="12" ry="13.5" fill={tone} />
           </g>
         )}
       </svg>
@@ -461,7 +450,7 @@ function ManagerDetailPopup({ manager, managerPay, company, onClose }) {
   return (
     <PopupShell title="Facility Manager" subtitle="Tap a row for the full breakdown" onClose={onClose} maxWidth="max-w-md">
       <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-        <FaceAvatar gender={manager?.gender || 'male'} size={56} className="ring-amber-300" />
+        <FaceAvatar gender={manager?.gender || 'male'} size={56} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <h4 className="text-sm font-extrabold text-slate-900 font-sans truncate">
@@ -531,9 +520,7 @@ export default function CompanyWorkforce({ workers = [], manager = null, manager
               className="group flex flex-col items-center text-center shrink-0"
               title="Open facility manager details"
             >
-              <span className="block rounded-xl overflow-hidden ring-1 ring-amber-200 shadow-sm group-hover:shadow-md transition">
-                <FaceAvatar gender={manager.gender || 'male'} size={64} className="rounded-none ring-0" />
-              </span>
+              <FaceAvatar gender={manager.gender || 'male'} size={64} />
               <span className="mt-2 max-w-[120px] text-[10px] sm:text-[11px] font-bold text-slate-800 font-sans truncate">
                 {manager.username || manager.name || 'Facility Manager'}
               </span>

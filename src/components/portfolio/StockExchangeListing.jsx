@@ -164,6 +164,27 @@ function UserFifaCard({
   );
 }
 
+// Clickable table heading: one click ascends, the next descends, the next clears.
+function SortHeader({ label, sortKey, sort, onSort, className = '', align = 'left' }) {
+  const active = sort.key === sortKey;
+  const arrow = !active ? '▾' : sort.dir === 'asc' ? '▲' : '▼';
+  const justify = align === 'right' ? 'justify-end' : align === 'center' ? 'justify-center' : 'justify-start';
+
+  return (
+    <th className={`py-3 px-3 ${className}`}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        title={`Sort by ${label}`}
+        className={`inline-flex w-full items-center gap-1 uppercase font-mono font-bold tracking-wider text-[11px] transition hover:text-slate-900 ${justify} ${active ? 'text-slate-900' : 'text-slate-700'}`}
+      >
+        <span className="whitespace-nowrap">{label}</span>
+        <span className={`text-[8px] ${active ? 'text-slate-900' : 'text-slate-400'}`}>{arrow}</span>
+      </button>
+    </th>
+  );
+}
+
 export default function StockExchangeListing({
   companies = [],
   user = null,
@@ -181,10 +202,58 @@ export default function StockExchangeListing({
   maxHiringSlots = 4
 }) {
   const [activeBreakdownMetric, setActiveBreakdownMetric] = useState(null); // 'valuation' | 'revenue' | 'rawCosts' | 'salaries' | 'profit' | 'production' | 'pp' | 'staff' | null
+  // Column sort: first click ascends, second click descends, third click clears.
+  const [sort, setSort] = useState({ key: null, dir: null });
+  const handleSort = (key) => {
+    setSort(prev => {
+      if (prev.key !== key) return { key, dir: 'asc' };
+      if (prev.dir === 'asc') return { key, dir: 'desc' };
+      return { key: null, dir: null };
+    });
+  };
+
   // Disabled companies always sit below the live ones.
   const filteredCompanies = useMemo(() => (
     [...companies].sort((a, b) => Number(isCompanyDisabled(a)) - Number(isCompanyDisabled(b)))
   ), [companies]);
+
+  // Value the table sorts on for each clickable column.
+  const sortValue = {
+    name: c => (c.name || '').toLowerCase(),
+    commodity: c => (c.recipeName || c.itemCode || '').toLowerCase(),
+    engine: c => (c.engineLevel || 0) * 100 + (c.storageLevel || 0),
+    dailyPp: c => c.companyBaseDailyPp || c.companyProducedDailyPp || c.totalDailyEffectivePp || 0,
+    units: c => c.baseUnits || 0,
+    revenue: c => c.dailyGrossRevenue ?? c.grossRevenue ?? 0,
+    salaries: c => c.workersDailyWages ?? c.dailyLaborExpense ?? 0,
+    profit: c => c.baseNetProfit ?? c.dailyNetProfit ?? 0,
+    margin: c => {
+      const revenue = c.dailyGrossRevenue ?? c.grossRevenue ?? 0;
+      const profit = c.baseNetProfit ?? c.dailyNetProfit ?? 0;
+      return revenue > 0 ? (profit / revenue) * 100 : 0;
+    },
+    storage: c => c.currentFillPct || 0,
+    staff: c => (c.enrichedWorkers?.length || c.employees?.length || 0) + (c.hasManager ? 1 : 0),
+    concrete: c => c.concreteInvested || 0,
+    steel: c => (c.engineTier?.steel || 0) + (c.storageTier?.steel || 0),
+    stored: c => c.uncollectedValueCoins || 0,
+    worth: c => (c.estimatedValue || c.totalCalculatedWorth || 0) + (c.uncollectedValueCoins || 0),
+    share: c => (c.estimatedValue || c.totalCalculatedWorth || 0) + (c.uncollectedValueCoins || 0)
+  };
+
+  const sortedCompanies = useMemo(() => {
+    if (!sort.key || !sort.dir) return filteredCompanies;
+    const read = sortValue[sort.key];
+    if (!read) return filteredCompanies;
+    return [...filteredCompanies].sort((a, b) => {
+      const av = read(a);
+      const bv = read(b);
+      const diff = typeof av === 'string' || typeof bv === 'string'
+        ? String(av).localeCompare(String(bv))
+        : Number(av) - Number(bv);
+      return sort.dir === 'asc' ? diff : -diff;
+    });
+  }, [filteredCompanies, sort]);
 
   // Aggregate Market Stats (Figures only, no symbols, zero double-counting)
   const marketOverview = useMemo(() => {
@@ -843,37 +912,37 @@ export default function StockExchangeListing({
         </div>
 
         <div className="overflow-x-auto relative">
-          <table className="w-full text-left text-xs min-w-[1100px]">
+          <table className="companies-table w-full text-left text-xs min-w-[1100px]">
             <thead>
               <tr className="bg-slate-100/90 text-slate-700 uppercase font-mono font-bold tracking-wider text-[11px]">
                 <th className="py-3 px-3 w-10 text-center">#</th>
-                <th className="py-3 px-3 min-w-[180px]">Company</th>
-                <th className="py-3 px-3 min-w-[110px]">Commodity</th>
-                <th className="py-3 px-3 text-center min-w-[110px]">Engine / Storage</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Daily PP (24h)</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Units Yield/Day</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Revenue/Day (BTC)</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Salaries Paid</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Net Profit (BTC)</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Margin</th>
-                <th className="py-3 px-3 text-center min-w-[100px]">Storage</th>
-                <th className="py-3 px-3 text-center min-w-[80px]">Staff</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Concrete Invested</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Steel Invested</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Stored Yield</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Total Worth</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Share</th>
+                <SortHeader label="Company" sortKey="name" sort={sort} onSort={handleSort} className="min-w-[180px]" />
+                <SortHeader label="Commodity" sortKey="commodity" sort={sort} onSort={handleSort} className="min-w-[110px]" />
+                <SortHeader label="Engine / Storage" sortKey="engine" sort={sort} onSort={handleSort} className="min-w-[110px]" />
+                <SortHeader label="Daily PP (24h)" sortKey="dailyPp" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Units Yield/Day" sortKey="units" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Revenue/Day (BTC)" sortKey="revenue" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Salaries Paid" sortKey="salaries" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Net Profit (BTC)" sortKey="profit" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Margin" sortKey="margin" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Storage" sortKey="storage" sort={sort} onSort={handleSort} align="center" className="min-w-[100px]" />
+                <SortHeader label="Staff" sortKey="staff" sort={sort} onSort={handleSort} align="center" className="min-w-[80px]" />
+                <SortHeader label="Concrete Invested" sortKey="concrete" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Steel Invested" sortKey="steel" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Stored Yield" sortKey="stored" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Total Worth" sortKey="worth" sort={sort} onSort={handleSort} align="right" />
+                <SortHeader label="Share" sortKey="share" sort={sort} onSort={handleSort} align="right" />
               </tr>
             </thead>
             <tbody className="font-mono">
-              {filteredCompanies.length === 0 ? (
+              {sortedCompanies.length === 0 ? (
                 <tr>
                   <td colSpan={19} className="py-12 text-center text-slate-400 font-sans">
                     No companies listed.
                   </td>
                 </tr>
               ) : (
-                filteredCompanies.map((c, idx) => {
+                sortedCompanies.map((c, idx) => {
                   const baseIncome = c.baseNetProfit !== undefined ? c.baseNetProfit : (c.dailyNetProfit || 0);
                   const isPositiveBase = baseIncome >= 0;
                   const basePp = c.companyBaseDailyPp || 0;
