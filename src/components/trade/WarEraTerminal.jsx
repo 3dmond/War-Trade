@@ -17,8 +17,6 @@ import {
   LineChart, 
   ArrowUpRight, 
   ArrowDownRight,
-  Sun,
-  Moon,
   RotateCcw,
   ChevronDown,
   ChevronRight,
@@ -55,13 +53,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
   const [timeframe, setTimeframe] = useState('1M'); // Default: 1 minute chart
   const [showTimeframeDropdown, setShowTimeframeDropdown] = useState(false);
   const timeframeDropdownRef = useRef(null);
-  const [themeMode, setThemeMode] = useState(() => {
-    try {
-      return localStorage.getItem('warera_theme') || 'light';
-    } catch (e) {
-      return 'light';
-    }
-  });
+  const themeMode = 'light';
 
   // Extensible chart section height (default 68vh, between 60-70 view height)
   const [chartHeightVh, setChartHeightVh] = useState(() => {
@@ -167,7 +159,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
   const [crosshairData, setCrosshairData] = useState(null);
 
   // Live Transactions Tape (Strict 10-Item FIFO Buffer) - Default ON
-  const [showLiveTape, setShowLiveTape] = useState(true);
+  const [showLiveTape, setShowLiveTape] = useState(false);
   const [recentTransactions, setRecentTransactions] = useState([]);
   const knownTradeIdsRef = useRef(new Set());
   const prevTopOrdersRef = useRef(null);
@@ -1160,17 +1152,14 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
               className="flex items-center space-x-2 text-xs font-mono transition hover:opacity-80 focus:outline-none shrink-0"
               title={`Switch chart to ${item.name} (${item.ticker})`}
             >
-              <ItemIcon itemCode={item.id} size={18} className="shrink-0" />
               <span className="font-black text-white tracking-wider text-xs">
                 {item.ticker}
               </span>
               <span className="font-mono font-black text-white text-xs tracking-tight">
                 {item.spot < 0.2 ? item.spot.toFixed(4) : item.spot.toFixed(3)}
               </span>
-              <span className={`text-[11px] font-black px-1.5 py-0.5 rounded border ${
-                item.chgPct >= 0 
-                  ? 'bg-emerald-950 text-emerald-400 border-emerald-500/60' 
-                  : 'bg-rose-950 text-rose-400 border-rose-500/60'
+              <span className={`text-[11px] font-black ${
+                item.chgPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}>
                 {item.chgPct >= 0 ? '▲ +' : '▼ '}{Math.abs(item.chgPct).toFixed(1)}%
               </span>
@@ -1229,7 +1218,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
               {/* Right / Second row on mobile: High Contrast BID & ASK Prices */}
               <div className="flex items-center space-x-1.5 font-mono shrink-0">
                 {/* High Contrast BID Display */}
-                <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-emerald-600 text-white shadow-xs border border-emerald-500">
+                <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-emerald-600 text-white shadow-xs">
                   <span className="bg-emerald-800 text-emerald-100 text-[9px] font-black px-1.5 py-0.5 rounded tracking-wider">
                     BID
                   </span>
@@ -1239,7 +1228,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
                 </div>
 
                 {/* High Contrast ASK Display */}
-                <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-rose-600 text-white shadow-xs border border-rose-500">
+                <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-rose-600 text-white shadow-xs">
                   <span className="bg-rose-800 text-rose-100 text-[9px] font-black px-1.5 py-0.5 rounded tracking-wider">
                     ASK
                   </span>
@@ -1387,22 +1376,6 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
 
-              {/* Theme Toggle */}
-              <button
-                onClick={() => {
-                  const next = isDark ? 'light' : 'dark';
-                  setThemeMode(next);
-                  try {
-                    localStorage.setItem('warera_theme', next);
-                  } catch (e) {}
-                }}
-                className={`p-1 rounded transition flex items-center ${
-                  isDark ? 'bg-[#131722] text-amber-400' : 'bg-slate-100 text-slate-700'
-                }`}
-                title={`Switch to ${isDark ? 'Light' : 'Dark'} Theme`}
-              >
-                {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              </button>
 
             </div>
 
@@ -1470,7 +1443,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
           >
             
             {/* TRADINGVIEW LEFT DRAWING TOOLBAR */}
-            <div className={`w-10 flex flex-col items-center py-2 space-y-1.5 shrink-0 border-r ${
+            <div className={`w-10 flex flex-col items-center py-2 space-y-3 shrink-0 border-r ${
               isDark ? 'bg-[#171a24] border-slate-800' : 'bg-slate-50 border-slate-200'
             }`}>
               {drawingTools.map((tool) => {
@@ -1702,6 +1675,13 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     Real-Time
                   </span>
+                  <button
+                    onClick={() => setShowLiveTape(false)}
+                    className="text-slate-400 hover:text-slate-700 ml-2"
+                    title="Collapse live transactions"
+                  >
+                    ×
+                  </button>
                 </div>
 
                 {/* Transactions Table: TIME | SIDE | PRICE | QTY | TOTAL */}

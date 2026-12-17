@@ -56,6 +56,26 @@ export function FaceAvatar({ gender = 'male', size = 44, className = '' }) {
   );
 }
 
+/**
+ * Shows the worker's official game profile picture when it is available,
+ * and falls back to the gender silhouette otherwise.
+ */
+function ProfileAvatar({ avatarUrl, gender = 'male', size = 44 }) {
+  const [failed, setFailed] = useState(false);
+  if (!avatarUrl || failed) {
+    return <FaceAvatar gender={gender} size={size} />;
+  }
+  return (
+    <img
+      src={avatarUrl}
+      alt=""
+      onError={() => setFailed(true)}
+      className="rounded-full object-cover shrink-0"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
 function money(value, digits = 2) {
   const n = Number.isFinite(Number(value)) ? Number(value) : 0;
   return `${n >= 0 ? '' : '-'}${Math.abs(n).toFixed(digits)}`;
@@ -324,7 +344,7 @@ export function WorkerDetailPopup({ worker, company, onClose }) {
     <>
       <PopupShell title="Worker Details" subtitle="Tap any metric or trait for the full breakdown" onClose={onClose}>
         <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-          <FaceAvatar gender={worker?.gender} size={56} />
+          <ProfileAvatar avatarUrl={worker?.avatarUrl} gender={worker?.gender} size={56} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               <h4 className="text-sm font-extrabold text-slate-900 font-sans truncate">
@@ -450,7 +470,7 @@ function ManagerDetailPopup({ manager, managerPay, company, onClose, onOpenPlaye
   return (
     <PopupShell title="Facility Manager" subtitle="Tap a row for the full breakdown" onClose={onClose} maxWidth="max-w-md">
       <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-        <FaceAvatar gender={manager?.gender || 'male'} size={56} />
+        <ProfileAvatar avatarUrl={manager?.avatarUrl} gender={manager?.gender || 'male'} size={56} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <h4 className="text-sm font-extrabold text-slate-900 font-sans truncate">
@@ -534,7 +554,7 @@ export default function CompanyWorkforce({ workers = [], manager = null, manager
               className="group flex flex-col items-center text-center shrink-0"
               title="Open facility manager details"
             >
-              <FaceAvatar gender={manager.gender || 'male'} size={64} />
+              <ProfileAvatar avatarUrl={manager?.avatarUrl} gender={manager.gender || 'male'} size={64} />
               <span className="mt-2 max-w-[120px] text-[10px] sm:text-[11px] font-bold text-slate-800 font-sans truncate">
                 {manager.username || manager.name || 'Facility Manager'}
               </span>
@@ -577,7 +597,7 @@ export default function CompanyWorkforce({ workers = [], manager = null, manager
                   </div>
 
                   <div className="flex justify-center pt-4">
-                    <FaceAvatar gender={w.gender} size={46} />
+                    <ProfileAvatar avatarUrl={w?.avatarUrl} gender={w.gender} size={46} />
                   </div>
 
                   <div className="mt-3 flex items-center justify-center gap-1 text-[8.5px] sm:text-[10px] text-slate-500 font-sans min-w-0">

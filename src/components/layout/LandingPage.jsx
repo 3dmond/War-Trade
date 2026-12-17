@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { ArrowRight, Loader2, Activity, AlertCircle, Sun, Moon } from 'lucide-react';
+import { ArrowRight, Loader2, Activity, AlertCircle } from 'lucide-react';
 import { RECIPES } from '../../data/gameData';
 import { api, FALLBACK_PRICES } from '../../services/wareraApi';
 import { generateCandleData } from '../../data/marketMath';
@@ -15,21 +15,7 @@ export default function LandingPage({
   const [errorMsg, setErrorMsg] = useState('');
   const [activeCategory, setActiveCategory] = useState('Munitions');
   const [recentTrades, setRecentTrades] = useState([]);
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      return localStorage.getItem('warera_theme') === 'dark';
-    } catch (e) {
-      return false;
-    }
-  });
-
-  const toggleTheme = () => {
-    const next = !isDarkMode;
-    setIsDarkMode(next);
-    try {
-      localStorage.setItem('warera_theme', next ? 'dark' : 'light');
-    } catch (e) {}
-  };
+  const isDarkMode = false;
 
   // Name map to ensure only the real, clean full name is displayed across the board
   const itemNamesMap = useMemo(() => {
@@ -249,19 +235,6 @@ export default function LandingPage({
           </span>
         </div>
 
-        {/* Dark Mode Toggle Button */}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className={`p-2 rounded-xl transition cursor-pointer flex items-center justify-center ${
-            isDarkMode 
-              ? 'text-amber-400 hover:bg-slate-800' 
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-          title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-        >
-          {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-        </button>
       </header>
 
       {/* Main Container: Full viewport height, NO borders separating sections */}

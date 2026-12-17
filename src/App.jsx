@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Header from './components/layout/Header';
 import WarEraTerminal from './components/trade/WarEraTerminal';
 import CompanyPortfolio from './components/portfolio/CompanyPortfolio';
@@ -59,20 +59,35 @@ export default function App() {
   // Changes when a new player profile loads, so the portfolio starts fresh on
   // its first page (the portfolio listing).
   const [portfolioKey, setPortfolioKey] = useState(0);
+  const [profileLoad, setProfileLoad] = useState(null);
+  const profileLoadCancelledRef = useRef(false);
+  const profileLoadPausedRef = useRef(false);
+  const profileLoadResumeRef = useRef(null);
+
+  // Store the initial profile snapshot in the first history entry.
+  useEffect(() => {
+    window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Keep one browser history entry per tab, so Back returns to the previous
   // tab instead of leaving the whole site.
   const changeTab = (tab) => {
     if (tab === activeTab) return;
+    const nextFocus = tab !== 'portfolio' ? null : focusCompanyId;
     if (tab !== 'portfolio') setFocusCompanyId(null);
-    window.history.pushState({ warEraTab: tab }, '');
+    window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+    window.history.pushState({ warEraTab: tab, dossier, focusCompanyId: nextFocus, portfolioKey }, '');
     setActiveTab(tab);
   };
 
   useEffect(() => {
     const onPop = (event) => {
-      const tab = event.state?.warEraTab;
-      setActiveTab(tab || 'portfolio');
+      const st = event.state || {};
+      if (st.dossier) setDossier(st.dossier);
+      setActiveTab(st.warEraTab || 'portfolio');
+      setFocusCompanyId(st.focusCompanyId ?? null);
+      if (typeof st.portfolioKey === 'number') setPortfolioKey(st.portfolioKey);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -166,20 +181,21 @@ export default function App() {
     const prevId = dossier?.user?._id || dossier?.user?.id || dossier?.user?.username;
     const nextId = newDossier?.user?._id || newDossier?.user?.id || newDossier?.user?.username;
     const isNewProfile = Boolean(nextId && nextId !== prevId);
-    setDossier(newDossier);
     try {
       localStorage.setItem('warera_dossier', JSON.stringify(newDossier));
     } catch (e) {
       // Storage quota or error
     }
     if (isNewProfile) {
-      // Every newly loaded player lands on the portfolio page first.
+      window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+      const newKey = portfolioKey + 1;
+      window.history.pushState({ warEraTab: 'portfolio', dossier: newDossier, focusCompanyId: null, portfolioKey: newKey }, '');
+      setDossier(newDossier);
       setFocusCompanyId(null);
-      setPortfolioKey((key) => key + 1);
-      if (activeTab !== 'portfolio') {
-        window.history.pushState({ warEraTab: 'portfolio' }, '');
-        setActiveTab('portfolio');
-      }
+      setPortfolioKey(newKey);
+      setActiveTab('portfolio');
+    } else {
+      setDossier(newDossier);
     }
   };
 
@@ -244,11 +260,10 @@ export default function App() {
   // loaded player stays the same.
   const handleOpenCompany = (companyId) => {
     if (!companyId) return;
+    window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+    window.history.pushState({ warEraTab: 'portfolio', dossier, focusCompanyId: companyId, portfolioKey }, '');
     setFocusCompanyId(companyId);
-    if (activeTab !== 'portfolio') {
-      window.history.pushState({ warEraTab: 'portfolio' }, '');
-      setActiveTab('portfolio');
-    }
+    if (activeTab !== 'portfolio') setActiveTab('portfolio');
   };
 
   // Open another player's profile, the same way the header player switch does.
@@ -256,13 +271,80 @@ export default function App() {
     if (!playerId) return;
     const currentId = user?._id || user?.id || user?.username;
     if (playerId === currentId) {
-      if (activeTab !== 'portfolio') {
-        window.history.pushState({ warEraTab: 'portfolio' }, '');
-        setActiveTab('portfolio');
-      }
+      if (activeTab !== 'portfolio') changeTab('portfolio');
       return;
     }
-    await handleSwitchUser(playerId);
+
+    profileLoadCancelledRef.current = false;
+    profileLoadPausedRef.current = false;
+    profileLoadResumeRef.current = null;
+    setProfileLoad({ targetId: playerId, user: null, progress: 8, status: 'loading' });
+
+    let lite = null;
+    try {
+      lite = await api.getUserLite(playerId);
+    } catch (e) {}
+    if (profileLoadCancelledRef.current) {
+      setProfileLoad(null);
+      return;
+    }
+    setProfileLoad((prev) => (prev && prev.targetId === playerId ? { ...prev, user: lite, progress: 25 } : prev));
+
+    const timer = setInterval(() => {
+      if (profileLoadCancelledRef.current) {
+        clearInterval(timer);
+        return;
+      }
+      if (profileLoadPausedRef.current) return;
+      setProfileLoad((prev) => {
+        if (!prev || prev.targetId !== playerId) return prev;
+        return { ...prev, progress: Math.min(85, (prev.progress || 0) + 4) };
+      });
+    }, 400);
+
+    try {
+      const freshDossier = await api.resolveUserFull(playerId);
+      if (profileLoadCancelledRef.current) return;
+      if (profileLoadPausedRef.current) {
+        const decision = await new Promise((resolve) => {
+          profileLoadResumeRef.current = resolve;
+        });
+        if (decision === 'cancel' || profileLoadCancelledRef.current) return;
+      }
+      if (freshDossier?.user && !profileLoadCancelledRef.current) {
+        handleSyncUser(freshDossier);
+      }
+    } catch (err) {
+      console.warn('Open player failed:', err?.message);
+    } finally {
+      clearInterval(timer);
+      profileLoadResumeRef.current = null;
+      setProfileLoad(null);
+    }
+  };
+
+  const handleCancelProfileLoad = () => {
+    profileLoadPausedRef.current = true;
+    setProfileLoad((prev) => (prev ? { ...prev, status: 'confirm' } : prev));
+  };
+
+  const handleProfileLoadDecision = (choice) => {
+    if (choice === 'cancel') {
+      profileLoadCancelledRef.current = true;
+      profileLoadPausedRef.current = false;
+      if (profileLoadResumeRef.current) {
+        profileLoadResumeRef.current('cancel');
+        profileLoadResumeRef.current = null;
+      }
+      setProfileLoad(null);
+    } else {
+      profileLoadPausedRef.current = false;
+      if (profileLoadResumeRef.current) {
+        profileLoadResumeRef.current('continue');
+        profileLoadResumeRef.current = null;
+      }
+      setProfileLoad((prev) => (prev ? { ...prev, status: 'loading' } : prev));
+    }
   };
 
   // First page (Binance-inspired onboarding / profile link gate)
@@ -338,6 +420,63 @@ export default function App() {
         onSyncUser={handleSyncUser}
         currentUserData={user}
       />
+
+      {profileLoad ? (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] rounded-2xl border border-slate-200 bg-white shadow-2xl p-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center">
+              {profileLoad.user?.avatarUrl ? (
+                <img src={profileLoad.user.avatarUrl} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-slate-500 font-bold text-sm">
+                  {(profileLoad.user?.username || '?').slice(0, 1).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-slate-900 truncate">
+                {profileLoad.user?.username || 'Loading profile...'}
+              </p>
+              <div className="mt-1 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className="h-full bg-amber-500 transition-all"
+                  style={{ width: `${profileLoad.progress || 0}%` }}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleCancelProfileLoad}
+              className="px-2 py-1 text-xs font-bold text-slate-600 hover:text-slate-900"
+            >
+              Cancel
+            </button>
+          </div>
+          {profileLoad.status === 'confirm' ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-2.5">
+              <p className="text-xs text-slate-700">
+                Cancel loading this profile? You will stay on the current profile.
+              </p>
+              <div className="mt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleProfileLoadDecision('continue')}
+                  className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white border border-slate-200 text-slate-700"
+                >
+                  Continue loading
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleProfileLoadDecision('cancel')}
+                  className="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-600 text-white"
+                >
+                  Yes, cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
     </div>
   );

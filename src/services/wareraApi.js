@@ -554,8 +554,9 @@ export class WarEraService {
         username: e.name || `Employee #${idx + 1}`,
         gender: e.gender || 'male',
         age: typeof e.age === 'number' ? e.age : 30,
-        avatarUrl: null,
-        level: null,
+        avatarUrl: e.avatarUrl || e.user?.avatarUrl || e.profilePicture || null,
+        userId: e.user?._id || e.user || e.userId || null,
+        level: e.level || e.user?.leveling?.level || null,
 
         // Production & Stats
         baseProduction: baseProd,
@@ -664,7 +665,7 @@ export class WarEraService {
       );
 
       const ppMoney = await this.getPpMoneyCached();
-      const employees = this.enrichEmployees(
+      const rawEnriched = this.enrichEmployees(
         rawEmployees, 
         { 
           id: companyId, 
@@ -677,6 +678,25 @@ export class WarEraService {
         this.lastPrices || {},
         ppMoney
       );
+
+      // Resolve each worker's official game profile picture (and name/level) when a
+      // linked game account exists, so the workforce can show real avatars.
+      const employees = await Promise.all((rawEnriched || []).map(async (w) => {
+        if (w.avatarUrl || !w.userId) return w;
+        try {
+          const u = await this.getUserLite(w.userId);
+          if (!u) return w;
+          return {
+            ...w,
+            avatarUrl: u.avatarUrl || w.avatarUrl || null,
+            username: w.username || u.username || w.name,
+            name: w.name || u.username || w.username,
+            level: w.level || u?.leveling?.level || null
+          };
+        } catch (e) {
+          return w;
+        }
+      }));
 
       let owner = ownerUser;
       if (!owner && comp.user) {
