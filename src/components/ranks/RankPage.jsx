@@ -9,6 +9,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { api } from '../../services/wareraApi';
+import CompanyBreakdown from './CompanyBreakdown';
 import {
   AGE_PRESETS,
   SEX_OPTIONS,
@@ -23,9 +24,11 @@ import { getCountryFlag } from '../../data/wareraCountries';
 import { WARERA_COUNTRIES } from '../../data/wareraCountriesData';
 import { RECIPES } from '../../data/gameData';
 
-// The wealth parts a citizen can be ranked by. Total is the whole net worth.
+// The wealth parts a citizen can be ranked by. Total is the whole net worth:
+// companies + items + weapons + equipments + money.
 const NET_METRICS = [
   { id: 'total', label: 'Total' },
+  { id: 'companies', label: 'Companies' },
   { id: 'items', label: 'Items' },
   { id: 'weapons', label: 'Weapons' },
   { id: 'equipments', label: 'Equipment' },
@@ -141,7 +144,7 @@ function moneyTone(value) {
 // A whole-row tint for a rank move. Light, so the text stays easy to read.
 function rowTone(previous, rank) {
   if (!previous || previous === rank) return '';
-  return previous > rank ? 'bg-emerald-50/70' : 'bg-rose-50/70';
+  return previous > rank ? 'bg-emerald-50' : 'bg-rose-50';
 }
 
 function Avatar({ src, name, size = 'w-7 h-7' }) {
@@ -203,6 +206,8 @@ export default function RankPage({ currentUser }) {
   const [boardId, setBoardId] = useState('playerNetWorth');
   // Which part of net worth the citizen board ranks by.
   const [netMetric, setNetMetric] = useState('total');
+  // Company board range: 'all' is the full ranking; numbers are top slices.
+  const [companyRange, setCompanyRange] = useState('all');
   // One workers board, two sort filters. The same two columns stay on screen.
   const [workerMetric, setWorkerMetric] = useState('production');
   const [pageStart, setPageStart] = useState(0);
@@ -274,15 +279,16 @@ export default function RankPage({ currentUser }) {
 
   const handleCountryChange = (id) => {
     setCountryId(id);
+    setCompanyRange('all');
     setFilters({ age: 'all', customMin: '', customMax: '', nationality: 'all', sex: 'all' });
   };
 
   const board = BOARDS.find((b) => b.id === boardId) || BOARDS[0];
 
-  // Reset to the first page when the country or board changes.
+  // Reset to the first page when the country, board or company range changes.
   useEffect(() => {
     setPageStart(0);
-  }, [selectedCountry?.id, board?.id]);
+  }, [selectedCountry?.id, board?.id, companyRange]);
   const rankings = buildRankings(snapshot, filters, workerMetric);
 
   // Net worth only loads while its board is open, so the normal scan stays light.
@@ -307,19 +313,53 @@ export default function RankPage({ currentUser }) {
     if (!snapshot) return [];
     const list = [];
     citizenIds.forEach((id) => {
-      const stats = wealth?.[id] || { total: 0, items: 0, weapons: 0, equipment: 0, cash: 0 };
-      const value = typeof stats[netMetric] === 'number' ? stats[netMetric] : 0;
+      const stats = wealth?.[id] || null;
+      const value = stats && typeof stats[netMetric] === 'number' ? stats[netMetric] : -Infinity;
       list.push({ id, wealth: stats, value, totalRank: totalRanks[id] || null });
     });
     list.sort((a, b) => b.value - a.value);
     return list.map((row, index) => ({ ...row, rank: index + 1 }));
   }, [snapshot, wealth, citizenIds, netMetric, totalRanks]);
 
+  // Company board: full ranking plus visual breakdown ranges. A range is only
+  // offered when the country has at least that many companies. Below 30
+  // companies the breakdown section and its range filter stay hidden.
+  const allCompanyRows = rankings.companyProfit || [];
+  const COMPANY_STOPS = [30, 50, 100, 500, 1000];
+  const companyStops = COMPANY_STOPS.filter((n) => allCompanyRows.length >= n);
+  const showCompanyBreakdown = board.type === 'company' && allCompanyRows.length >= 30;
+  const effectiveCompanyRange = companyRange === 'all' || companyRange === 'overview' || companyStops.includes(companyRange)
+    ? companyRange
+    : 'all';
+  const companySliceRows = board.type === 'company' && typeof effectiveCompanyRange === 'number'
+    ? allCompanyRows.slice(0, effectiveCompanyRange)
+    : allCompanyRows;
+  // Overview is the full visual breakdown only. Total Rank is the full table only.
+  const companyBreakdownRows = effectiveCompanyRange === 'overview'
+    ? allCompanyRows
+    : typeof effectiveCompanyRange === 'number'
+      ? companySliceRows
+      : [];
+  const showCompanyBreakdownNow = board.type === 'company'
+    && showCompanyBreakdown
+    && effectiveCompanyRange !== 'all'
+    && companyBreakdownRows.length > 0;
+  // Only Total Rank shows the company ranking table. Overview and every Top
+  // range show the visual breakdown only, so the table is not repeated.
+  const companyRows = board.type === 'company' && effectiveCompanyRange !== 'all'
+    ? []
+    : companySliceRows;
+  const companyRangeLabel = effectiveCompanyRange === 'overview'
+    ? 'Overview'
+    : `Top ${effectiveCompanyRange}`;
+
   const rows = board.type === 'worker'
     ? (rankings.workerRows || [])
     : board.type === 'netWorth'
       ? netRows
-      : (rankings[boardId] || []);
+      : board.type === 'company'
+        ? companyRows
+        : (rankings[boardId] || []);
   const pageSizeFor = (start) => {
     if (start === 0) return 30;
     if (start < 50) return 50 - start;
@@ -527,6 +567,33 @@ export default function RankPage({ currentUser }) {
         </div>
       )}
 
+      {/* Company range filters (hidden when the country has under 30 companies) */}
+      {board.type === 'company' && showCompanyBreakdown && (
+        <div className="px-3 sm:px-5 pb-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="text-slate-500 font-semibold">Range</span>
+          {['all', 'overview', ...companyStops].map((r) => {
+            const active = effectiveCompanyRange === r;
+            return (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setCompanyRange(r)}
+                className={`px-2.5 py-1 rounded-md font-semibold border transition ${
+                  active
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                {r === 'all' ? 'Total Rank' : r === 'overview' ? 'Overview' : `Top ${r}`}
+              </button>
+            );
+          })}
+          <span className="text-slate-400 ml-auto font-mono">
+            {(typeof effectiveCompanyRange === 'number' ? effectiveCompanyRange : allCompanyRows.length).toLocaleString()} of {allCompanyRows.length.toLocaleString()} companies
+          </span>
+        </div>
+      )}
+
       {/* Worker filters */}
       {workerBoard && (
         <div className="px-3 sm:px-5 pb-2 flex flex-wrap items-center gap-2 text-[11px]">
@@ -647,7 +714,7 @@ export default function RankPage({ currentUser }) {
           </div>
         )}
 
-        {snapshot && rows.length === 0 && !error && board.type !== 'netWorth' && (
+        {snapshot && rows.length === 0 && !error && board.type !== 'netWorth' && !(board.type === 'company' && effectiveCompanyRange !== 'all') && (
           <EmptyState
             text={workerBoard
               ? 'No workers match these filters. Widen the age, nationality or sex filter.'
@@ -655,11 +722,20 @@ export default function RankPage({ currentUser }) {
           />
         )}
 
+        {showCompanyBreakdownNow && (
+          <CompanyBreakdown
+            rows={companyBreakdownRows}
+            rangeLabel={companyRangeLabel}
+            companyName={companyName}
+            showCards={effectiveCompanyRange === 'overview'}
+          />
+        )}
+
         {rows.length > 0 && (
           <div className="mt-1 bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               {board.type === 'netWorth' && (
-                <table className="w-full text-xs">
+                <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
                     <tr>
                       <th className="text-left px-3 py-2.5 w-14">Rank</th>
@@ -692,10 +768,10 @@ export default function RankPage({ currentUser }) {
                       const scanMoved = !isTotalNetWorth && Boolean(prevRank && prevRank !== row.rank);
                       const filterMoved = Boolean(!isTotalNetWorth && netMetric !== 'total' && row.totalRank && row.totalRank !== row.rank);
                       const highlight = scanMoved
-                        ? (prevRank > row.rank ? 'bg-emerald-50/70' : 'bg-rose-50/70')
-                        : (filterMoved ? (row.totalRank > row.rank ? 'bg-emerald-50/70' : 'bg-rose-50/70') : '');
+                        ? (prevRank > row.rank ? 'bg-emerald-50' : 'bg-rose-50')
+                        : (filterMoved ? (row.totalRank > row.rank ? 'bg-emerald-50' : 'bg-rose-50') : '');
                       return (
-                      <tr key={row.id} className={`border-t border-slate-100 ${highlight || 'hover:bg-slate-50/70'}`}>
+                      <tr key={row.id} className={`border-t border-slate-100 ${highlight || 'bg-white hover:bg-slate-50'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -729,7 +805,7 @@ export default function RankPage({ currentUser }) {
                             key={m.id}
                             className={`px-3 py-2 text-right font-mono ${netMetric === m.id ? 'font-bold text-emerald-700' : 'text-slate-600'}`}
                           >
-                            {money(row.wealth[m.id])}
+                            {row.wealth && typeof row.wealth[m.id] === 'number' ? money(row.wealth[m.id]) : '—'}
                           </td>
                         ))}
                       </tr>
@@ -740,7 +816,7 @@ export default function RankPage({ currentUser }) {
               )}
 
               {board.type === 'player' && (
-                <table className="w-full text-xs">
+                <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
                     <tr>
                       <th className="text-left px-3 py-2.5 w-14">Rank</th>
@@ -753,7 +829,7 @@ export default function RankPage({ currentUser }) {
                   </thead>
                   <tbody>
                     {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -802,7 +878,7 @@ export default function RankPage({ currentUser }) {
               )}
 
               {board.type === 'worker' && (
-                <table className="w-full text-xs">
+                <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
                     <tr>
                       <th className="text-left px-3 py-2.5 w-14">Rank</th>
@@ -836,7 +912,7 @@ export default function RankPage({ currentUser }) {
                   </thead>
                   <tbody>
                     {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -881,7 +957,7 @@ export default function RankPage({ currentUser }) {
               )}
 
               {board.type === 'company' && (
-                <table className="w-full text-xs">
+                <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
                     <tr>
                       <th className="text-left px-3 py-2.5 w-14">Rank</th>
@@ -898,7 +974,7 @@ export default function RankPage({ currentUser }) {
                   </thead>
                   <tbody>
                     {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -932,7 +1008,7 @@ export default function RankPage({ currentUser }) {
               )}
 
               {board.type === 'playerMoney' && (
-                <table className="w-full text-xs">
+                <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
                     <tr>
                       <th className="text-left px-3 py-2.5 w-14">Rank</th>
@@ -944,7 +1020,7 @@ export default function RankPage({ currentUser }) {
                   </thead>
                   <tbody>
                     {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -975,7 +1051,7 @@ export default function RankPage({ currentUser }) {
               )}
 
               {board.type === 'companyMoney' && (
-                <table className="w-full text-xs">
+                <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
                     <tr>
                       <th className="text-left px-3 py-2.5 w-14">Rank</th>
@@ -991,7 +1067,7 @@ export default function RankPage({ currentUser }) {
                   </thead>
                   <tbody>
                     {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'hover:bg-slate-50/70'}`}>
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />

@@ -459,17 +459,26 @@ export class WarEraService {
     const readChunks = async () => {
       while (index < chunks.length) {
         const chunk = chunks[index++];
-        try {
-          const rows = await this.callTrpcBatch(
-            chunk.map((userId) => ({ endpoint: 'user.getUserById', input: { userId } }))
-          );
-          rows.forEach((row, i) => {
-            const stats = row?.data?.stats?.wealth;
-            if (stats && typeof stats.total === 'number') wealth[chunk[i]] = stats;
-          });
-        } catch (e) {
-          console.warn('Could not read a net worth batch:', e.message);
+        let rows = null;
+        for (let attempt = 0; attempt < 3 && !rows; attempt++) {
+          try {
+            rows = await this.callTrpcBatch(
+              chunk.map((userId) => ({ endpoint: 'user.getUserById', input: { userId } }))
+            );
+          } catch (e) {
+            console.warn('Could not read a net worth batch:', e.message);
+            if (attempt < 2) await sleep(1500 * (attempt + 1));
+          }
         }
+        (rows || []).forEach((row, i) => {
+          const stats = row?.data?.stats?.wealth;
+          if (!stats || typeof stats.total !== 'number') return;
+          // If the API omits companies, derive it from the other parts.
+          const companies = typeof stats.companies === 'number'
+            ? stats.companies
+            : Math.max(0, stats.total - ((stats.items || 0) + (stats.weapons || 0) + (stats.equipments || 0) + (stats.money || 0)));
+          wealth[chunk[i]] = { ...stats, companies };
+        });
       }
     };
     await Promise.all(Array.from({ length: Math.min(4, chunks.length) }, readChunks));

@@ -4,6 +4,7 @@
 //  - user.getUsersByCountry        -> current citizens
 //  - company.getCompanies          -> the companies each citizen owns
 //  - employee.getCompanyEmployees  -> workers, with the game's own `estimate`
+//  - company.getById               -> product code for companies with no workers
 //  - manager.getByCompanyId        -> paid manager salary per company
 //  - gameStat.getPpMoneyValueByItem -> the game's live money value per PP
 //
@@ -132,6 +133,31 @@ async function fetchWorkforceBulk(companyIds) {
   return workforce;
 }
 
+/**
+ * Product codes for companies that have no workers. Their employees carry the
+ * item code in `estimate.itemCode`; an empty company does not, so read it from
+ * the company record itself. Batched like the workforce calls.
+ */
+async function fetchCompanyCodesBulk(companyIds) {
+  const codes = new Map();
+  for (let i = 0; i < companyIds.length; i += WORKFORCE_BATCH) {
+    const slice = companyIds.slice(i, i + WORKFORCE_BATCH);
+    let rows = null;
+    try {
+      rows = await api.callTrpcBatch(slice.map((companyId) => ({ endpoint: 'company.getById', input: { companyId } })));
+    } catch {
+      rows = null;
+    }
+    if (!Array.isArray(rows)) continue;
+    rows.forEach((row, i2) => {
+      const data = row?.data;
+      const code = data?.itemCode || data?.recipe?.id || data?.recipeCode || null;
+      if (code) codes.set(slice[i2], code);
+    });
+  }
+  return codes;
+}
+
 function number(value, fallback = 0) {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
@@ -145,7 +171,7 @@ function buildPlayerRecord(userId, companyRows, ppMoney) {
   const companies = [];
   const workers = [];
 
-  companyRows.forEach(({ companyId, employees, manager }) => {
+  companyRows.forEach(({ companyId, employees, manager, itemCode: companyItemCode }) => {
     const rows = (employees || []).map((e) => {
       const itemCode = e?.estimate?.itemCode || null;
       const rate = number(itemCode && ppMoney?.[itemCode] ? getGamePpValue(itemCode, ppMoney) : undefined, getItemValuePerPp(itemCode));
@@ -180,7 +206,9 @@ function buildPlayerRecord(userId, companyRows, ppMoney) {
 
     companies.push({
       id: companyId,
-      itemCode: rows[0]?.itemCode || null,
+      // The first employee may lack an estimate item code; use any row that has
+      // it, then the company record's own item code.
+      itemCode: rows.find((r) => r.itemCode)?.itemCode || companyItemCode || null,
       workerCount: rows.length,
       dailyPp: round(rows.reduce((sum, w) => sum + w.dailyPp, 0), 2),
       // Gross output value and the wages the company pays its workers.
@@ -229,7 +257,8 @@ export async function scanCountry({ country, snapshot, ppMoney, onProgress, onPa
   citizens.forEach((id) => {
     const old = previous[id];
     if (old) next.players[id] = old;
-    if (!old || Date.now() - (old.scannedAt || 0) >= PLAYER_TTL_MS) queue.push(id);
+    const hasUnknownProduct = (old?.companies || []).some((c) => !c.itemCode);
+    if (!old || Date.now() - (old.scannedAt || 0) >= PLAYER_TTL_MS || hasUnknownProduct) queue.push(id);
   });
   // Citizens that owned companies before come first, so usable ranks show early.
   queue.sort((a, b) => (previous[b]?.companyCount || 0) - (previous[a]?.companyCount || 0));
@@ -252,6 +281,21 @@ export async function scanCountry({ country, snapshot, ppMoney, onProgress, onPa
     }
     const companyIds = [...new Set(userIds.flatMap((id) => companyMap.get(id) || []))];
     const workforce = companyIds.length ? await fetchWorkforceBulk(companyIds) : new Map();
+
+    // A company with no workers has no employee estimate to read the product
+    // from. Fill its code from the company record so no company is "unknown".
+    const noCode = companyIds.filter((companyId) => {
+      const wf = workforce.get(companyId);
+      if (!wf) return false;
+      return !(wf.employees || []).some((e) => e?.estimate?.itemCode);
+    });
+    if (noCode.length > 0) {
+      const codes = await fetchCompanyCodesBulk(noCode);
+      noCode.forEach((companyId) => {
+        const wf = workforce.get(companyId);
+        if (wf && codes.get(companyId)) wf.itemCode = codes.get(companyId);
+      });
+    }
 
     const retry = [];
     userIds.forEach((userId) => {
@@ -344,6 +388,118 @@ export function snapshotCompanies(snapshot) {
     (p.companies || []).forEach((c) => rows.push({ ...c, ownerId: p.id }));
   });
   return rows;
+}
+
+/** Median of a list of numbers. */
+function median(values) {
+  if (!values.length) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * Product breakdown for a group of companies (for the Companies board charts).
+ * Works on ranked company rows: { id, ownerId, itemCode, workerCount, dailyPp,
+ * dailyValue, dailyWage, managerDailyPay, dailyProfit, rank }.
+ */
+export function buildCompanyBreakdown(companies = []) {
+  const list = Array.isArray(companies) ? companies : [];
+  const byProduct = new Map();
+  let totalProfit = 0;
+  let totalRevenue = 0;
+  let totalWage = 0;
+  let totalPp = 0;
+  let totalWorkers = 0;
+  let lossCount = 0;
+
+  list.forEach((c) => {
+    const code = c.itemCode || 'unknown';
+    const profit = number(c.dailyProfit, 0);
+    const revenue = number(c.dailyValue, 0);
+    const wage = number(c.dailyWage, 0) + number(c.managerDailyPay, 0);
+    const pp = number(c.dailyPp, 0);
+    const workers = number(c.workerCount, 0);
+
+    totalProfit += profit;
+    totalRevenue += revenue;
+    totalWage += wage;
+    totalPp += pp;
+    totalWorkers += workers;
+    if (profit < 0) lossCount += 1;
+
+    let item = byProduct.get(code);
+    if (!item) {
+      item = {
+        itemCode: code,
+        count: 0,
+        profits: [],
+        totalProfit: 0,
+        totalRevenue: 0,
+        totalWage: 0,
+        totalPp: 0,
+        workers: 0,
+        lossCount: 0,
+        best: null
+      };
+      byProduct.set(code, item);
+    }
+    item.count += 1;
+    item.profits.push(profit);
+    item.totalProfit += profit;
+    item.totalRevenue += revenue;
+    item.totalWage += wage;
+    item.totalPp += pp;
+    item.workers += workers;
+    if (profit < 0) item.lossCount += 1;
+    if (!item.best || profit > item.best.dailyProfit) {
+      item.best = { id: c.id, ownerId: c.ownerId, dailyProfit: profit };
+    }
+  });
+
+  const products = [...byProduct.values()]
+    .map((p) => ({
+      itemCode: p.itemCode,
+      count: p.count,
+      share: list.length ? p.count / list.length : 0,
+      totalProfit: round(p.totalProfit, 2),
+      avgProfit: round(p.totalProfit / p.count, 2),
+      medianProfit: round(median(p.profits), 2),
+      totalRevenue: round(p.totalRevenue, 2),
+      totalWage: round(p.totalWage, 2),
+      totalPp: round(p.totalPp, 2),
+      workers: p.workers,
+      lossCount: p.lossCount,
+      margin: p.totalRevenue > 0 ? p.totalProfit / p.totalRevenue : null,
+      best: p.best
+    }))
+    .sort((a, b) => b.totalProfit - a.totalProfit);
+
+  const topCompanies = list
+    .slice()
+    .sort((a, b) => number(b.dailyProfit, 0) - number(a.dailyProfit, 0))
+    .slice(0, 8)
+    .map((c) => ({
+      id: c.id,
+      ownerId: c.ownerId,
+      itemCode: c.itemCode || 'unknown',
+      dailyProfit: round(number(c.dailyProfit, 0), 2)
+    }));
+
+  return {
+    totalCompanies: list.length,
+    totalProfit: round(totalProfit, 2),
+    totalRevenue: round(totalRevenue, 2),
+    totalWage: round(totalWage, 2),
+    totalPp: round(totalPp, 2),
+    totalWorkers,
+    lossCount,
+    avgProfit: list.length ? round(totalProfit / list.length, 2) : 0,
+    medianProfit: round(median(list.map((c) => number(c.dailyProfit, 0))), 2),
+    margin: totalRevenue > 0 ? totalProfit / totalRevenue : null,
+    products,
+    topCompanies
+  };
 }
 
 /** Top 30 for every board, ready for display. */
