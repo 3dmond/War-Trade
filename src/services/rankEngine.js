@@ -533,10 +533,18 @@ export function buildRankings(snapshot, filters = {}, workerMetric = 'production
   const workers = filterWorkers(allWorkers, filters);
   const companies = snapshotCompanies(snapshot).map((c) => {
     const totals = workerTotals.get(c.id);
+    const dailyValue = typeof c.dailyValue === 'number' ? c.dailyValue : (totals?.value || 0);
+    const dailyWage = typeof c.dailyWage === 'number' ? c.dailyWage : (totals?.wage || 0);
+    const managerDailyPay = typeof c.managerDailyPay === 'number' ? c.managerDailyPay : 0;
+    const dailyProfit = typeof c.dailyProfit === 'number'
+      ? c.dailyProfit
+      : (dailyValue - dailyWage - managerDailyPay);
     return {
       ...c,
-      dailyValue: typeof c.dailyValue === 'number' ? c.dailyValue : (totals?.value || 0),
-      dailyWage: typeof c.dailyWage === 'number' ? c.dailyWage : (totals?.wage || 0)
+      dailyValue,
+      dailyWage,
+      managerDailyPay,
+      dailyProfit
     };
   });
 

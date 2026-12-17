@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Crown, Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
+import { Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { getCountryFlag, resolveCountry } from '../../data/wareraCountries';
 import { loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
 
@@ -170,6 +170,14 @@ function PlayerSearch({ label, busy, error, onPick }) {
   );
 }
 
+const SECTION_STYLES = {
+  Profile: { row: '#dbeafe', head: 'text-blue-800', best: '#93c5fd' },
+  War: { row: '#fee2e2', head: 'text-red-800', best: '#fca5a5' },
+  Skills: { row: '#dcfce7', head: 'text-green-800', best: '#86efac' },
+  'Wealth (BTC)': { row: '#fef3c7', head: 'text-amber-800', best: '#fcd34d' },
+  Portfolio: { row: '#e5e7eb', head: 'text-slate-800', best: '#9ca3af' }
+};
+
 const ROWS = [
   { section: 'Profile' },
   { label: 'Level', get: (s) => s.user?.leveling?.level, best: true },
@@ -329,38 +337,44 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
               </tr>
             </thead>
             <tbody>
-              {ROWS.map((row, rowIndex) => {
-                if (row.section) {
+              {(() => {
+                let currentSection = null;
+                return ROWS.map((row, rowIndex) => {
+                  if (row.section) {
+                    currentSection = row.section;
+                    const style = SECTION_STYLES[currentSection] || {};
+                    return (
+                      <tr key={`section-${row.section}`} style={{ backgroundColor: style.row }}>
+                        <td colSpan={columns + 1} className={`px-3 py-1 text-[10px] font-black uppercase tracking-wider ${style.head || 'text-slate-500'}`} style={{ backgroundColor: style.row }}>
+                          {row.section}
+                        </td>
+                      </tr>
+                    );
+                  }
+                  const style = SECTION_STYLES[currentSection] || {};
                   return (
-                    <tr key={`section-${row.section}`} className="bg-slate-50/70">
-                      <td colSpan={columns + 1} className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                        {row.section}
-                      </td>
+                    <tr key={`row-${rowIndex}`} style={{ backgroundColor: style.row }}>
+                      <td className="px-3 py-1.5 text-slate-600 font-semibold" style={{ backgroundColor: style.row }}>{row.label}</td>
+                      {summaries.map((summary, index) => {
+                        const value = summary ? (row.text ? row.text(summary) : row.get(summary)) : null;
+                        const isBest = Boolean(bestByRow[rowIndex]?.[index]);
+                        const text = row.text
+                          ? (value || '—')
+                          : (row.format ? row.format(value) : (typeof value === 'number' ? value.toLocaleString() : '—'));
+                        return (
+                          <td
+                            key={index}
+                            className={`px-3 py-1.5 text-right font-mono ${isBest ? 'font-black text-slate-950' : 'text-slate-800'}`}
+                            style={{ backgroundColor: isBest ? style.best : style.row }}
+                          >
+                            {text}
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
-                }
-                return (
-                  <tr key={`row-${rowIndex}`} className="border-t border-slate-100">
-                    <td className="px-3 py-1.5 text-slate-500">{row.label}</td>
-                    {summaries.map((summary, index) => {
-                      const value = summary ? (row.text ? row.text(summary) : row.get(summary)) : null;
-                      const isBest = Boolean(bestByRow[rowIndex]?.[index]);
-                      const text = row.text
-                        ? (value || '—')
-                        : (row.format ? row.format(value) : (typeof value === 'number' ? value.toLocaleString() : '—'));
-                      return (
-                        <td
-                          key={index}
-                          className={`px-3 py-1.5 text-right font-mono ${isBest ? 'text-emerald-700 font-bold' : 'text-slate-800'}`}
-                        >
-                          {isBest && <Crown className="w-3 h-3 inline mr-1 text-amber-500" />}
-                          {text}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
+                });
+              })()}
             </tbody>
           </table>
         </div>

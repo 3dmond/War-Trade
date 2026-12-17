@@ -33,11 +33,11 @@ function clampi(value, min, max) {
 function Section({ index, label, aside, children }) {
   const hasHead = Boolean(index || label || aside);
   return (
-    <section className="border-t border-slate-100 py-8 sm:py-12">
+    <section className="border-t border-slate-100 py-5 sm:py-8">
       {hasHead ? (
         <div className="flex items-baseline justify-between gap-4">
           <div className="flex items-baseline gap-3 sm:gap-4 min-w-0">
-            <span className="text-[10px] font-mono text-slate-300 shrink-0">{index}</span>
+            <span className="text-[10px] font-mono text-[color:var(--company-accent)] shrink-0 font-bold">{index}</span>
             {label ? (
               <h2 className="text-[10px] sm:text-[11px] uppercase tracking-[0.2em] font-black text-slate-400 truncate">
                 {label}
@@ -118,7 +118,7 @@ function BigStat({ icon, label, value, sub }) {
   );
 }
 
-export default function CompanyDetails({ company, theme, onBack }) {
+export default function CompanyDetails({ company, theme, onBack, onOpenPlayer }) {
   const baseSpeed = Number(company?.totalCombinedPph || 0);
   const baseRemaining = Number(company?.remainingPpToFull ?? Math.max(0, (company?.storageCapacity || 0) - (company?.currentStoredPp || 0)));
   const baseFull = company?.isStorageFull || (company?.currentFillPct || 0) >= 100;
@@ -182,20 +182,31 @@ export default function CompanyDetails({ company, theme, onBack }) {
     Number(company.ethicBonusPct || 0) > 0 ? `Ethic +${Number(company.ethicBonusPct).toFixed(1)}%` : null
   ].filter(Boolean);
 
+  const accentColor = theme?.accentColor || '#475569';
+
   return (
-    <div className="max-w-[1120px] mx-auto pb-6 sm:pb-8 animate-in fade-in duration-200 font-sans">
+    <div
+      className={`max-w-[1120px] mx-auto pb-6 sm:pb-8 animate-in fade-in duration-200 font-sans ${theme?.pageWash || ''}`}
+      style={{ '--company-accent': accentColor }}
+    >
+      {/* Product theme accent line: the same green / blue / purple / grey as the product. */}
+      <div
+        className="h-1 w-full rounded-full mb-3"
+        style={{ background: `linear-gradient(90deg, ${accentColor}, transparent)` }}
+      />
+
       {/* Back */}
       <button
         type="button"
         onClick={onBack}
-        className="group inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400 hover:text-slate-900 transition py-2"
+        className={`group inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-bold transition py-1.5 px-3 rounded-lg ${theme?.backButton || 'text-slate-400 hover:text-slate-900'}`}
       >
         <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
         All facilities
       </button>
 
       {/* HERO */}
-      <header className="pt-4 sm:pt-6 pb-6 sm:pb-10">
+      <header className={`mt-2 pt-4 sm:pt-6 pb-4 sm:pb-6 border-l-4 pl-4 sm:pl-6 ${theme?.heroBorder || 'border-slate-300'}`}>
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8 lg:gap-12">
           <div className="min-w-0">
             {disabled ? (
@@ -212,11 +223,18 @@ export default function CompanyDetails({ company, theme, onBack }) {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ItemIcon itemCode={itemCode} size={12} />
-                <span className="uppercase tracking-[0.14em] text-[10px] font-bold text-slate-700">
+                <span className={`px-2 py-0.5 rounded uppercase tracking-[0.14em] text-[10px] font-bold ${theme?.pillTag || 'text-slate-700'}`}>
                   {company.recipe?.name || itemCode}
                 </span>
+                {theme?.label ? (
+                  <span className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide ${theme?.badgeBg || 'bg-slate-100 text-slate-700'}`}>
+                    {theme.label}
+                  </span>
+                ) : null}
               </span>
-              <span className="font-mono text-slate-400">+{Number(company.totalBonusPct || 0).toFixed(1)}%</span>
+              {Number(company.totalBonusPct || 0) > 0 ? (
+                <span className="font-mono text-slate-400">+{Number(company.totalBonusPct || 0).toFixed(1)}%</span>
+              ) : null}
             </div>
           </div>
 
@@ -239,7 +257,7 @@ export default function CompanyDetails({ company, theme, onBack }) {
           </span>
         }
       >
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 sm:gap-x-10 gap-y-10">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 sm:gap-x-10 gap-y-6">
           <div className="flex flex-col h-full">
             <Stat
               icon={<Building2 className="w-6 h-6" />}
@@ -286,7 +304,7 @@ export default function CompanyDetails({ company, theme, onBack }) {
         ) : null}
 
         {/* Daily flow */}
-        <div className="mt-10 sm:mt-12 grid grid-cols-2 lg:grid-cols-4 gap-x-6 sm:gap-x-10 gap-y-10">
+        <div className="mt-6 sm:mt-8 grid grid-cols-2 lg:grid-cols-4 gap-x-6 sm:gap-x-10 gap-y-6">
           <Stat
             icon={<ItemIcon itemCode={itemCode} size={24} />}
             label="Output yield"
@@ -440,6 +458,7 @@ export default function CompanyDetails({ company, theme, onBack }) {
           manager={company.manager}
           managerPay={company.managerPay}
           company={company}
+          onOpenPlayer={onOpenPlayer}
         />
       </Section>
 

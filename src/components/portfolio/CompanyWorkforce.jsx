@@ -277,7 +277,7 @@ function TraitBreakdownPopup({ trait, worker, company, onClose }) {
 /* Worker detail popup                                                 */
 /* ------------------------------------------------------------------ */
 
-function WorkerDetailPopup({ worker, company, onClose }) {
+export function WorkerDetailPopup({ worker, company, onClose }) {
   const [sub, setSub] = useState(null);
   const f = getWorkerFigures(worker, company);
   const itemCode = worker?.companyItemCode || company?.itemCode;
@@ -438,7 +438,7 @@ function WorkerDetailPopup({ worker, company, onClose }) {
 /* Manager detail popup                                                */
 /* ------------------------------------------------------------------ */
 
-function ManagerDetailPopup({ manager, managerPay, company, onClose }) {
+function ManagerDetailPopup({ manager, managerPay, company, onClose, onOpenPlayer }) {
   const hourlyWage = Number(manager?.hourlyWage ?? 0) || 0;
   const dailyWage = Number(manager?.dailyWage ?? managerPay ?? hourlyWage * 24) || 0;
   const boost = Number(manager?.productionBonusPercent ?? (manager?.managementLevel ? manager.managementLevel * 2 : (company?.managerBonusPct || 0))) || 0;
@@ -454,7 +454,21 @@ function ManagerDetailPopup({ manager, managerPay, company, onClose }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <h4 className="text-sm font-extrabold text-slate-900 font-sans truncate">
-              {manager?.username || manager?.name || 'Facility Manager'}
+              {onOpenPlayer && manager?.userId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.();
+                    onOpenPlayer(manager.userId);
+                  }}
+                  title="Open player profile"
+                  className="hover:text-amber-700 hover:underline underline-offset-2"
+                >
+                  {manager?.username || manager?.name || 'Facility Manager'}
+                </button>
+              ) : (
+                manager?.username || manager?.name || 'Facility Manager'
+              )}
             </h4>
             {flag ? <span className="text-xs">{flag}</span> : null}
           </div>
@@ -489,7 +503,7 @@ function ManagerDetailPopup({ manager, managerPay, company, onClose }) {
  * Main workforce roster: compact face cards for line workers and the manager.
  * A click opens the detailed popup.
  */
-export default function CompanyWorkforce({ workers = [], manager = null, managerPay = 0, company }) {
+export default function CompanyWorkforce({ workers = [], manager = null, managerPay = 0, company, onOpenPlayer }) {
   const [openWorker, setOpenWorker] = useState(null);
   const [managerOpen, setManagerOpen] = useState(false);
 
@@ -611,6 +625,7 @@ export default function CompanyWorkforce({ workers = [], manager = null, manager
           managerPay={managerPay}
           company={company}
           onClose={() => setManagerOpen(false)}
+          onOpenPlayer={onOpenPlayer}
         />
       ) : null}
     </div>

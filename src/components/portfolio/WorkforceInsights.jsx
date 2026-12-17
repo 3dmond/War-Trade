@@ -67,9 +67,36 @@ function Columns({ items, tone = 'from-sky-400 to-indigo-500', unit = 'workers',
   const [picked, setPicked] = useState(null);
   const max = Math.max(1, ...items.map((i) => i.count));
   const chosen = picked !== null ? items[picked] : null;
+  // Trend line points: one point above the middle of each bar, on the same
+  // 0-100 height scale as the bars, so the line follows the distribution.
+  const points = items.length > 1
+    ? items.map((item, index) => {
+        const x = ((index + 0.5) / items.length) * 100;
+        const y = 100 - (item.count / max) * 100;
+        return { x, y };
+      })
+    : [];
+  // Smooth curve through the bar tops, so the trend line flows continuously.
+  const linePath = points.length > 1
+    ? (() => {
+        let d = `M ${points[0].x.toFixed(2)},${points[0].y.toFixed(2)}`;
+        for (let i = 0; i < points.length - 1; i++) {
+          const p0 = points[i === 0 ? 0 : i - 1];
+          const p1 = points[i];
+          const p2 = points[i + 1];
+          const p3 = points[i + 2 < points.length ? i + 2 : points.length - 1];
+          const cp1x = p1.x + (p2.x - p0.x) / 6;
+          const cp1y = p1.y + (p2.y - p0.y) / 6;
+          const cp2x = p2.x - (p3.x - p1.x) / 6;
+          const cp2y = p2.y - (p3.y - p1.y) / 6;
+          d += ` C ${cp1x.toFixed(2)},${cp1y.toFixed(2)} ${cp2x.toFixed(2)},${cp2y.toFixed(2)} ${p2.x.toFixed(2)},${p2.y.toFixed(2)}`;
+        }
+        return d;
+      })()
+    : '';
   return (
     <div className="flex flex-col h-full mt-1.5">
-      <div className="flex items-end gap-1 flex-1 min-h-[96px] sm:min-h-[120px] max-h-[200px]">
+      <div className="relative flex items-end gap-1 flex-1 min-h-[96px] sm:min-h-[120px] max-h-[200px]">
         {items.map((item, index) => {
           const height = Math.max(4, Math.round((item.count / max) * 100));
           const active = picked === index;
@@ -95,6 +122,25 @@ function Columns({ items, tone = 'from-sky-400 to-indigo-500', unit = 'workers',
             </button>
           );
         })}
+        {items.length > 1 && (
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+            aria-hidden="true"
+          >
+            <path
+              d={linePath}
+              fill="none"
+              stroke="#0f172a"
+              strokeOpacity="0.55"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        )}
       </div>
       <div className="flex gap-1 mt-1">
         {items.map((item, index) => (
@@ -107,7 +153,7 @@ function Columns({ items, tone = 'from-sky-400 to-indigo-500', unit = 'workers',
         <span className="text-[9px] font-mono text-slate-500 text-center break-words">
           {chosen
             ? `${chosen.range || chosen.label} · ${chosen.count} ${unit}`
-            : 'Tap a bar for details'}
+            : 'Tap a bar for details · line shows the trend'}
         </span>
       </div>
     </div>
@@ -324,12 +370,16 @@ export default function WorkforceInsights({ rows = [], onPick }) {
     });
     const nations = [...nationMap.values()].sort((a, b) => b.count - a.count);
 
-    // Ages in ten-year bands from 20.
+    // Ages in bands starting at 18.
     const ageBands = [
-      { label: '20–29', min: 20, max: 29 },
-      { label: '30–39', min: 30, max: 39 },
-      { label: '40–49', min: 40, max: 49 },
-      { label: '50–59', min: 50, max: 59 },
+      { label: '18-24', min: 18, max: 24 },
+      { label: '25-29', min: 25, max: 29 },
+      { label: '30-34', min: 30, max: 34 },
+      { label: '35-39', min: 35, max: 39 },
+      { label: '40-44', min: 40, max: 44 },
+      { label: '45-49', min: 45, max: 49 },
+      { label: '50-54', min: 50, max: 54 },
+      { label: '55-59', min: 55, max: 59 },
       { label: '60+', min: 60, max: 200 }
     ].map((band) => {
       const members = active.filter((w) => typeof w.age === 'number' && w.age >= band.min && w.age <= band.max);

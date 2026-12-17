@@ -502,6 +502,9 @@ export default function CompanyPortfolio({
   dossier, 
   prices = {}, 
   ppMoney = {},
+  focusCompanyId = null,
+  onFocusHandled,
+  onOpenPlayer,
   onOpenSyncModal,
   onRefreshPrices,
   onUpdateDossier,
@@ -529,6 +532,9 @@ export default function CompanyPortfolio({
   const [viewMode, setViewMode] = useState('listing');
   // Portfolio section: 'companies' (the portfolio itself) | 'compare' (citizen comparison)
   const [section, setSection] = useState('companies');
+  // A company that belongs to another player, opened from a link on another page.
+  const [focusLoading, setFocusLoading] = useState(false);
+  const [focusError, setFocusError] = useState('');
 
   // Every portfolio view gets its own browser history entry, so Back moves
   // one step inside the app instead of leaving the whole site.
@@ -539,6 +545,9 @@ export default function CompanyPortfolio({
   };
 
   const closeCompanyDetails = () => {
+    // Drop any company loaded from another player, so the portfolio listing
+    // shows only the loaded player's own companies.
+    setCompanies((prev) => prev.filter((c) => !c._external));
     if (window.history.state?.warEraView === 'details') {
       window.history.back();
     } else {
@@ -643,17 +652,62 @@ export default function CompanyPortfolio({
     return DEFAULT_COMPANIES;
   });
 
-  // Re-sync whenever incoming dossier/userCompanies changes
+  // Re-sync whenever incoming dossier/userCompanies changes. A company opened
+  // from another page stays while the loaded player's own companies refresh.
   useEffect(() => {
     if (userCompanies && userCompanies.length > 0) {
       const mapped = userCompanies.map((c, i) => mapCompanyFromDossier(c, i, user));
-      setCompanies(mapped);
+      setCompanies((prev) => [...mapped, ...prev.filter((c) => c._external)]);
       setSelectedCompanyId(prev => {
-        const exists = mapped.some(mc => mc.id === prev || mc._id === prev);
+        const exists = mapped.some(mc => mc.id === prev || mc._id === prev)
+          || companies.some(c => c._external && (c.id === prev || c._id === prev));
         return exists ? prev : (mapped[0]?._id || mapped[0]?.id);
       });
     }
   }, [dossier]);
+
+  // Open a company page for a company named on another page (for example
+  // Ranks). The loaded player does not change. A company that belongs to the
+  // loaded player opens straight from the portfolio; any other company is read
+  // live from the game and shown on the same company page.
+  useEffect(() => {
+    if (!focusCompanyId) return undefined;
+    let cancelled = false;
+    const open = async () => {
+      const own = companies.find((c) => c.id === focusCompanyId || c._id === focusCompanyId);
+      if (own) {
+        setSelectedCompanyId(own.id);
+        setSection('companies');
+        setViewMode('details');
+        onFocusHandled?.();
+        return;
+      }
+      setFocusLoading(true);
+      setFocusError('');
+      try {
+        const fresh = await api.getCompanyFull(focusCompanyId);
+        if (cancelled) return;
+        if (!fresh) {
+          setFocusError('This company could not be loaded.');
+          return;
+        }
+        const mapped = { ...mapCompanyFromDossier(fresh, 0, null, ppMoney), _external: true };
+        setCompanies((prev) => [...prev.filter((c) => c.id !== mapped.id && c._id !== mapped.id), mapped]);
+        setSelectedCompanyId(mapped.id);
+        setSection('companies');
+        setViewMode('details');
+      } catch (e) {
+        if (!cancelled) setFocusError('This company could not be loaded.');
+      } finally {
+        if (!cancelled) {
+          setFocusLoading(false);
+          onFocusHandled?.();
+        }
+      }
+    };
+    open();
+    return () => { cancelled = true; };
+  }, [focusCompanyId]);
 
   // Keep selected ID valid
   const effectiveSelectedId = selectedCompanyId || companies[0]?.id;
@@ -1260,6 +1314,23 @@ export default function CompanyPortfolio({
 
   return (
     <div ref={topRef} className={`flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-8 select-none ${viewMode === 'details' ? 'py-2.5 sm:py-3 space-y-3' : 'py-6 space-y-8'}`}>
+      {focusLoading ? (
+        <div className="py-20 flex items-center justify-center gap-2 text-sm text-slate-500">
+          <Loader2 className="w-4 h-4 animate-spin" /> Loading company…
+        </div>
+      ) : focusError ? (
+        <div className="py-20 text-center space-y-3">
+          <p className="text-sm text-rose-600">{focusError}</p>
+          <button
+            type="button"
+            onClick={() => setFocusError('')}
+            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold"
+          >
+            Back to portfolio
+          </button>
+        </div>
+      ) : (
+      <>
       {(viewMode === 'listing' || section === 'compare' || section === 'workers') && (
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
           <button
@@ -1324,7 +1395,10 @@ export default function CompanyPortfolio({
           company={activeCompany}
           theme={activeTheme}
           onBack={closeCompanyDetails}
+          onOpenPlayer={onOpenPlayer}
         />
+      )}
+      </>
       )}
 
 

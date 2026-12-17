@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/wareraApi';
 import CompanyBreakdown from './CompanyBreakdown';
+import { WorkerDetailPopup } from '../portfolio/CompanyWorkforce';
 import {
   AGE_PRESETS,
   SEX_OPTIONS,
@@ -200,7 +201,7 @@ function EmptyState({ text }) {
   );
 }
 
-export default function RankPage({ currentUser }) {
+export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   const [countries, setCountries] = useState([]);
   const [countryId, setCountryId] = useState(null);
   const [boardId, setBoardId] = useState('playerNetWorth');
@@ -219,6 +220,12 @@ export default function RankPage({ currentUser }) {
     nationality: 'all',
     sex: 'all'
   });
+  // Worker details popup, opened by clicking a worker on the Workers board.
+  const [workerDetails, setWorkerDetails] = useState(null);
+  const [workerLoadingId, setWorkerLoadingId] = useState(null);
+  // Feedback while another player's profile loads from a name click.
+  const [playerOpening, setPlayerOpening] = useState(null);
+  const [linkError, setLinkError] = useState('');
 
   // Live country list (also carries current population for the header).
   useEffect(() => {
@@ -454,6 +461,79 @@ export default function RankPage({ currentUser }) {
 
   const progressPct = progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
   const workerBoard = board.type === 'worker';
+
+  const handleOpenCompanyClick = (companyId) => {
+    if (!companyId || !onOpenCompany) return;
+    onOpenCompany(companyId);
+  };
+
+  const handleOpenPlayerClick = (playerId) => {
+    if (!playerId || !onOpenPlayer || playerOpening) return;
+    setLinkError('');
+    setPlayerOpening(playerId);
+    Promise.resolve(onOpenPlayer(playerId))
+      .catch((err) => setLinkError(err?.message || 'Could not open this player.'))
+      .finally(() => setPlayerOpening(null));
+  };
+
+  // Workers open the same details popup as in the portfolio. The rank scan
+  // keeps only part of a worker's record, so the popup opens at once with the
+  // scanned numbers and then updates with the full live worker record.
+  const handleOpenWorker = async (row) => {
+    if (!row) return;
+    const recipe = RECIPES.find((r) => r.id === row.itemCode) || null;
+    const fallbackCompany = {
+      id: row.companyId,
+      name: companyName(row.companyId),
+      itemCode: row.itemCode,
+      recipe,
+      ownerMgmtBonusPct: 0
+    };
+    const fallbackWorker = {
+      ...row,
+      gender: row.sex,
+      username: row.name,
+      name: row.name,
+      traits: Array.isArray(row.traits) ? row.traits : [],
+      countryCode: row.nationalityCode,
+      companyItemCode: row.itemCode,
+      hourlyOutputPp: (row.dailyPp || 0) / 24,
+      dailyOutputPp: row.dailyPp,
+      hourlyWage: (row.dailyWage || 0) / 24,
+      dailyWage: row.dailyWage,
+      dailyProductionValue: row.dailyValue,
+      dailyProfit: row.dailyProfit,
+      ratePerPp: row.dailyPp > 0 ? (row.dailyValue || 0) / row.dailyPp : 0
+    };
+    setWorkerDetails({ worker: fallbackWorker, company: fallbackCompany });
+    setWorkerLoadingId(row.id);
+    try {
+      const full = await api.getCompanyFull(row.companyId);
+      if (!full) return;
+      const fullWorker = (full.employees || []).find((e) => (
+        (row.id && (e._id === row.id || e.id === row.id)) || (row.name && e.name === row.name)
+      ));
+      setWorkerDetails((prev) => {
+        if (!prev) return prev;
+        return {
+          worker: fullWorker
+            ? { ...fallbackWorker, ...fullWorker, gender: fullWorker.gender || row.sex, companyItemCode: row.itemCode }
+            : prev.worker,
+          company: {
+            ...full,
+            recipe: RECIPES.find((r) => r.id === (full.itemCode || row.itemCode)) || prev.company.recipe,
+            itemCode: full.itemCode || row.itemCode,
+            managerBonusPct: full.manager?.productionBonusPercent || (full.manager?.managementLevel ? full.manager.managementLevel * 2 : 0),
+            regionalBonusPct: full.productionBonusData?.strategicBonus ?? full.totalBonusPct ?? 0
+          }
+        };
+      });
+    } catch {
+      // The scanned numbers stay in the popup.
+    } finally {
+      setWorkerLoadingId(null);
+    }
+  };
 
   return (
     <div className="h-full min-h-0 flex flex-col bg-[#f8fafc]">
@@ -725,9 +805,15 @@ export default function RankPage({ currentUser }) {
         {showCompanyBreakdownNow && (
           <CompanyBreakdown
             rows={companyBreakdownRows}
+            allRows={allCompanyRows}
+            workers={snapshotWorkers(snapshot).filter((w) => companyBreakdownRows.some((c) => c.id === w.companyId))}
             rangeLabel={companyRangeLabel}
             companyName={companyName}
+            playerName={playerName}
             showCards={effectiveCompanyRange === 'overview'}
+            onOpenCompany={handleOpenCompanyClick}
+            onOpenPlayer={handleOpenPlayerClick}
+            onEnsureNames={(playerIds, companyIds) => ensureNames(selectedCountry?.id, { players: playerIds, companies: companyIds })}
           />
         )}
 
@@ -787,10 +873,15 @@ export default function RankPage({ currentUser }) {
                           </div>
                         </td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.id)}
+                            title={`Open ${playerName(row.id)}'s profile`}
+                            className="flex items-center gap-2 text-left min-w-0 group"
+                          >
                             <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate max-w-[200px]">
+                              <div className="font-bold text-slate-900 truncate max-w-[200px] group-hover:text-amber-700 group-hover:underline underline-offset-2">
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
@@ -798,7 +889,7 @@ export default function RankPage({ currentUser }) {
                                 citizen
                               </div>
                             </div>
-                          </div>
+                          </button>
                         </td>
                         {NET_METRICS.map((m) => (
                           <td
@@ -837,10 +928,15 @@ export default function RankPage({ currentUser }) {
                           </div>
                         </td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.id)}
+                            title={`Open ${playerName(row.id)}'s profile`}
+                            className="flex items-center gap-2 text-left min-w-0 group"
+                          >
                             <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate max-w-[170px]">
+                              <div className="font-bold text-slate-900 truncate max-w-[170px] group-hover:text-amber-700 group-hover:underline underline-offset-2">
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
@@ -848,7 +944,7 @@ export default function RankPage({ currentUser }) {
                                 citizen
                               </div>
                             </div>
-                          </div>
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
                           {board.metricKey === 'production'
@@ -863,7 +959,14 @@ export default function RankPage({ currentUser }) {
                             if (!id) return <span className="text-slate-300">—</span>;
                             return (
                               <div className="flex flex-col items-end leading-tight">
-                                <span className="truncate max-w-[150px] text-slate-700">{companyName(id)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenCompanyClick(id)}
+                                  title={`Open ${companyName(id)}`}
+                                  className="truncate max-w-[150px] text-slate-700 hover:text-amber-700 hover:underline underline-offset-2"
+                                >
+                                  {companyName(id)}
+                                </button>
                                 <span className={`text-[10px] font-bold ${isPp ? 'text-slate-500' : moneyTone(value)}`}>
                                   {isPp ? `${pp(value)} PP` : money(value)}
                                 </span>
@@ -920,29 +1023,51 @@ export default function RankPage({ currentUser }) {
                           </div>
                         </td>
                         <td className="px-3 py-2">
-                          <div className="font-bold text-slate-900">{row.name || '—'}</div>
-                          <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
-                            <Flag code={row.nationalityCode} />
-                            <span>{row.nationalityName || 'Unknown'}</span>
-                            <span className="text-slate-300">·</span>
-                            <span>{row.age ?? '?'} yrs</span>
-                            <span className="text-slate-300">·</span>
-                            <span className={row.sex === 'female' ? 'text-pink-600' : 'text-sky-700'}>
-                              {row.sex === 'female' ? 'F' : 'M'}
-                            </span>
-                            {row.retireInDays !== null && row.retireInDays <= 10 && (
-                              <span className="text-amber-600 font-semibold">· retires in {row.retireInDays}d</span>
-                            )}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenWorker(row)}
+                            title={`Open worker details for ${row.name || 'worker'}`}
+                            className="w-full text-left group"
+                          >
+                            <div className="font-bold text-slate-900 group-hover:text-amber-700 group-hover:underline underline-offset-2">
+                              {row.name || '—'}
+                              {workerLoadingId === row.id ? <Loader2 className="inline w-3 h-3 ml-1.5 animate-spin text-slate-400" /> : null}
+                            </div>
+                            <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                              <Flag code={row.nationalityCode} />
+                              <span>{row.nationalityName || 'Unknown'}</span>
+                              <span className="text-slate-300">·</span>
+                              <span>{row.age ?? '?'} yrs</span>
+                              <span className="text-slate-300">·</span>
+                              <span className={row.sex === 'female' ? 'text-pink-600' : 'text-sky-700'}>
+                                {row.sex === 'female' ? 'F' : 'M'}
+                              </span>
+                              {row.retireInDays !== null && row.retireInDays <= 10 && (
+                                <span className="text-amber-600 font-semibold">· retires in {row.retireInDays}d</span>
+                              )}
+                            </div>
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-slate-700">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.ownerId)}
+                            title={`Open ${playerName(row.ownerId)}'s profile`}
+                            className="flex items-center gap-1.5 min-w-0 text-left hover:text-amber-700 hover:underline underline-offset-2"
+                          >
                             <Avatar src={playerAvatar(row.ownerId)} name={playerName(row.ownerId)} size="w-5 h-5" />
                             <span className="truncate max-w-[140px]">{playerName(row.ownerId)}</span>
-                          </div>
+                          </button>
                         </td>
                         <td className="px-3 py-2">
-                          <div className="text-slate-700 truncate max-w-[160px]">{companyName(row.companyId)}</div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCompanyClick(row.companyId)}
+                            title={`Open ${companyName(row.companyId)}`}
+                            className="block max-w-[160px] truncate text-left text-slate-700 hover:text-amber-700 hover:underline underline-offset-2"
+                          >
+                            {companyName(row.companyId)}
+                          </button>
                           <div className="text-[10px] text-slate-400">{ITEM_NAMES[row.itemCode] || row.itemCode || '—'}</div>
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">{pp(row.dailyPp)}</td>
@@ -982,13 +1107,25 @@ export default function RankPage({ currentUser }) {
                           </div>
                         </td>
                         <td className="px-3 py-2 font-bold text-slate-900">
-                          <div className="truncate max-w-[200px]">{companyName(row.id)}</div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCompanyClick(row.id)}
+                            title={`Open ${companyName(row.id)}`}
+                            className="block max-w-[200px] truncate text-left font-bold text-slate-900 hover:text-amber-700 hover:underline underline-offset-2"
+                          >
+                            {companyName(row.id)}
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-slate-700">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.ownerId)}
+                            title={`Open ${playerName(row.ownerId)}'s profile`}
+                            className="flex items-center gap-1.5 min-w-0 text-left hover:text-amber-700 hover:underline underline-offset-2"
+                          >
                             <Avatar src={playerAvatar(row.ownerId)} name={playerName(row.ownerId)} size="w-5 h-5" />
                             <span className="truncate max-w-[140px]">{playerName(row.ownerId)}</span>
-                          </div>
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-slate-600">{ITEM_NAMES[row.itemCode] || row.itemCode || '—'}</td>
                         <td className="px-3 py-2 text-right font-mono">{row.workerCount}</td>
@@ -1028,10 +1165,15 @@ export default function RankPage({ currentUser }) {
                           </div>
                         </td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.id)}
+                            title={`Open ${playerName(row.id)}'s profile`}
+                            className="flex items-center gap-2 text-left min-w-0 group"
+                          >
                             <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate max-w-[170px]">
+                              <div className="font-bold text-slate-900 truncate max-w-[170px] group-hover:text-amber-700 group-hover:underline underline-offset-2">
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
@@ -1039,7 +1181,7 @@ export default function RankPage({ currentUser }) {
                                 citizen
                               </div>
                             </div>
-                          </div>
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
                           {money(row[board.metric])}
@@ -1075,13 +1217,25 @@ export default function RankPage({ currentUser }) {
                           </div>
                         </td>
                         <td className="px-3 py-2 font-bold text-slate-900">
-                          <div className="truncate max-w-[200px]">{companyName(row.id)}</div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCompanyClick(row.id)}
+                            title={`Open ${companyName(row.id)}`}
+                            className="block max-w-[200px] truncate text-left font-bold text-slate-900 hover:text-amber-700 hover:underline underline-offset-2"
+                          >
+                            {companyName(row.id)}
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-slate-700">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.ownerId)}
+                            title={`Open ${playerName(row.ownerId)}'s profile`}
+                            className="flex items-center gap-1.5 min-w-0 text-left hover:text-amber-700 hover:underline underline-offset-2"
+                          >
                             <Avatar src={playerAvatar(row.ownerId)} name={playerName(row.ownerId)} size="w-5 h-5" />
                             <span className="truncate max-w-[140px]">{playerName(row.ownerId)}</span>
-                          </div>
+                          </button>
                         </td>
                         <td className="px-3 py-2 text-slate-600">{ITEM_NAMES[row.itemCode] || row.itemCode || '—'}</td>
                         <td className="px-3 py-2 text-right font-mono">{row.workerCount}</td>
@@ -1138,6 +1292,25 @@ export default function RankPage({ currentUser }) {
 
 
       </div>
+
+      {workerDetails ? (
+        <WorkerDetailPopup
+          worker={workerDetails.worker}
+          company={workerDetails.company}
+          onClose={() => setWorkerDetails(null)}
+        />
+      ) : null}
+
+      {playerOpening ? (
+        <div className="fixed bottom-4 right-4 z-[90] flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading player…
+        </div>
+      ) : null}
+      {linkError ? (
+        <div className="fixed bottom-4 right-4 z-[90] max-w-xs px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-lg">
+          {linkError}
+        </div>
+      ) : null}
     </div>
   );
 }

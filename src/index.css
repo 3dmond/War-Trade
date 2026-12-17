@@ -257,6 +257,19 @@ table.ranks-table tbody tr:hover td:nth-child(2) {
   background-color: inherit;
 }
 
+/* Workers table: grey shade on the frozen columns so they stand out from the
+   white rows while the wide table scrolls sideways. */
+table.workers-table thead tr th:first-child,
+table.workers-table thead tr th:nth-child(2),
+table.workers-table tbody tr td:first-child,
+table.workers-table tbody tr td:nth-child(2) {
+  background-color: #eef2f6;
+}
+table.workers-table tbody tr:hover td:first-child,
+table.workers-table tbody tr:hover td:nth-child(2) {
+  background-color: #e2e8f0;
+}
+
 /* Companies listing: a slim rank column and a capped name column keep the
    frozen block small, so the next one or two columns still read in full. */
 table.companies-table thead tr th:first-child,

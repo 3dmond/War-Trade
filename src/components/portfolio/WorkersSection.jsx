@@ -161,7 +161,7 @@ function WorkerRows({ rows }) {
               <div className="text-[10px] text-slate-400">{ITEM_NAMES[w.itemCode] || w.itemCode || '—'}</div>
             </td>
             <td className="px-3 py-1.5 text-right text-slate-600">{w.age ?? '—'}</td>
-            <td className="px-3 py-1.5 text-right text-slate-600">-{money(w.dailyWage)}</td>
+            <td className={`px-3 py-1.5 text-right font-bold ${tone(-w.dailyWage)}`}>-{money(w.dailyWage)}</td>
             <td className={`px-3 py-1.5 text-right font-bold ${tone(w.dailyProfit)}`}>
               {money(w.dailyProfit)}
               {w.dailyProfit < 0 && (
@@ -298,7 +298,7 @@ function DistributionModal({ group, onClose, onBase }) {
           </button>
         </div>
         <div className="flex-1 overflow-auto">
-          <table className="w-full text-xs min-w-[1240px]">
+          <table className="workers-table w-full text-xs min-w-[1240px]">
             <WorkerHead sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
             <WorkerRows rows={sorted} onBase={onBase} />
           </table>
@@ -620,7 +620,7 @@ export default function WorkersSection({ companies = [] }) {
       {/* Roster */}
       <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs min-w-[1240px]">
+          <table className="workers-table w-full text-xs min-w-[1240px]">
             <WorkerHead sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
             <WorkerRows rows={visibleRows} />
           </table>

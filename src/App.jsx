@@ -53,11 +53,18 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('portfolio'); // 'portfolio' | 'terminal'
   const [terminalItemCode, setTerminalItemCode] = useState('ammo');
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  // A company opened from another page (such as Ranks) is shown on its own
+  // company page inside the portfolio, without changing the loaded player.
+  const [focusCompanyId, setFocusCompanyId] = useState(null);
+  // Changes when a new player profile loads, so the portfolio starts fresh on
+  // its first page (the portfolio listing).
+  const [portfolioKey, setPortfolioKey] = useState(0);
 
   // Keep one browser history entry per tab, so Back returns to the previous
   // tab instead of leaving the whole site.
   const changeTab = (tab) => {
     if (tab === activeTab) return;
+    if (tab !== 'portfolio') setFocusCompanyId(null);
     window.history.pushState({ warEraTab: tab }, '');
     setActiveTab(tab);
   };
@@ -156,11 +163,23 @@ export default function App() {
   };
 
   const handleSyncUser = (newDossier) => {
+    const prevId = dossier?.user?._id || dossier?.user?.id || dossier?.user?.username;
+    const nextId = newDossier?.user?._id || newDossier?.user?.id || newDossier?.user?.username;
+    const isNewProfile = Boolean(nextId && nextId !== prevId);
     setDossier(newDossier);
     try {
       localStorage.setItem('warera_dossier', JSON.stringify(newDossier));
     } catch (e) {
       // Storage quota or error
+    }
+    if (isNewProfile) {
+      // Every newly loaded player lands on the portfolio page first.
+      setFocusCompanyId(null);
+      setPortfolioKey((key) => key + 1);
+      if (activeTab !== 'portfolio') {
+        window.history.pushState({ warEraTab: 'portfolio' }, '');
+        setActiveTab('portfolio');
+      }
     }
   };
 
@@ -204,6 +223,7 @@ export default function App() {
 
   const handleDisconnect = () => {
     setDossier(null);
+    setFocusCompanyId(null);
     try {
       localStorage.removeItem('warera_dossier');
     } catch (e) {}
@@ -219,6 +239,31 @@ export default function App() {
   };
 
   const user = dossier?.user;
+
+  // Open a company page from anywhere in the app (for example Ranks). The
+  // loaded player stays the same.
+  const handleOpenCompany = (companyId) => {
+    if (!companyId) return;
+    setFocusCompanyId(companyId);
+    if (activeTab !== 'portfolio') {
+      window.history.pushState({ warEraTab: 'portfolio' }, '');
+      setActiveTab('portfolio');
+    }
+  };
+
+  // Open another player's profile, the same way the header player switch does.
+  const handleOpenPlayer = async (playerId) => {
+    if (!playerId) return;
+    const currentId = user?._id || user?.id || user?.username;
+    if (playerId === currentId) {
+      if (activeTab !== 'portfolio') {
+        window.history.pushState({ warEraTab: 'portfolio' }, '');
+        setActiveTab('portfolio');
+      }
+      return;
+    }
+    await handleSwitchUser(playerId);
+  };
 
   // First page (Binance-inspired onboarding / profile link gate)
   if (!user) {
@@ -260,9 +305,13 @@ export default function App() {
         {activeTab === 'portfolio' && (
           <div className="flex-1 w-full overflow-y-auto flex flex-col">
             <CompanyPortfolio
+              key={portfolioKey}
               dossier={dossier}
               prices={effectivePrices}
               ppMoney={ppMoney}
+              focusCompanyId={focusCompanyId}
+              onFocusHandled={() => setFocusCompanyId(null)}
+              onOpenPlayer={handleOpenPlayer}
               onOpenSyncModal={() => setIsSyncModalOpen(true)}
               onRefreshPrices={() => refreshPrices(true)}
               onUpdateDossier={handleSyncUser}
@@ -273,7 +322,11 @@ export default function App() {
 
         {activeTab === 'ranks' && (
           <div className="flex-1 w-full overflow-hidden flex flex-col">
-            <RankPage currentUser={user} />
+            <RankPage
+              currentUser={user}
+              onOpenCompany={handleOpenCompany}
+              onOpenPlayer={handleOpenPlayer}
+            />
           </div>
         )}
       </main>
