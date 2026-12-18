@@ -56,6 +56,9 @@ export default function App() {
     const saved = readRoute().warEraTab || window.history.state?.warEraTab;
     return ['portfolio', 'terminal', 'ranks'].includes(saved) ? saved : 'portfolio';
   }); // 'portfolio' | 'terminal' | 'ranks'
+  const portfolioRefreshRef = useRef(null);
+  const [portfolioRefreshing, setPortfolioRefreshing] = useState(false);
+  const [portfolioListing, setPortfolioListing] = useState(true);
   const [terminalItemCode, setTerminalItemCode] = useState(() => readRoute().terminalItemCode || 'ammo');
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   // A company opened from another page (such as Ranks) is shown on its own
@@ -421,6 +424,9 @@ export default function App() {
         onSwitchUser={handleSwitchUser}
         activeTab={activeTab}
         setActiveTab={changeTab}
+        showRefresh={activeTab === 'portfolio' && portfolioListing}
+        isRefreshing={portfolioRefreshing}
+        onRefresh={() => portfolioRefreshRef.current?.()}
       />
 
       {/* Main Full-Height Viewport */}
@@ -451,6 +457,9 @@ export default function App() {
               onRefreshPrices={() => refreshPrices(true)}
               onUpdateDossier={handleSyncUser}
               onNavigateToTerminal={handleNavigateToTerminal}
+              onRegisterRefresh={(fn) => { portfolioRefreshRef.current = fn; }}
+              onPortfolioRefreshingChange={setPortfolioRefreshing}
+              onListingViewChange={setPortfolioListing}
             />
           </div>
         )}

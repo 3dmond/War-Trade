@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, Trophy } from 'lucide-react';
+import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, Trophy, RefreshCw, Loader2 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import ThemeToggle from '../common/ThemeToggle';
 
@@ -9,7 +9,10 @@ export default function Header({
   onDisconnect,
   onSwitchUser,
   activeTab = 'portfolio',
-  setActiveTab
+  setActiveTab,
+  showRefresh = false,
+  isRefreshing = false,
+  onRefresh
 }) {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = useState(false);
@@ -157,6 +160,18 @@ export default function Header({
 
           {/* FAR RIGHT: Mobile Profile Icon Menu Button */}
           <div className="flex md:hidden items-center gap-1">
+            {showRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={isRefreshing}
+                aria-label="Refresh live"
+                title="Refresh live"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-[#f5efe6] dark:hover:bg-slate-700"
+              >
+                {isRefreshing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              </button>
+            )}
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <div ref={profileRef}>
             <button
@@ -316,6 +331,18 @@ export default function Header({
 
           {/* Desktop Right Status & Profile Controls */}
           <div className="hidden md:flex items-center space-x-2">
+            {showRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={isRefreshing}
+                aria-label="Refresh live"
+                title="Refresh live"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-[#f5efe6] dark:hover:bg-slate-700"
+              >
+                {isRefreshing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              </button>
+            )}
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             {userData?.username ? (
               <div className="relative" ref={desktopProfileRef}>

@@ -602,17 +602,6 @@ export default function StockExchangeListing({
     return (
     <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-4 space-y-5 select-none font-sans">
       
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={onRefreshLive}
-          disabled={isRefreshingLive || !onRefreshLive}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-        >
-          {isRefreshingLive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-          <span>{isRefreshingLive ? 'Refreshing…' : 'Refresh live'}</span>
-        </button>
-      </div>
 
       {/* 1. TOP DASHBOARD: 3-PART UNIFIED LAYOUT (USER CARD LEFT, NET WORTH BREAKDOWN CENTER, OVERVIEW CARDS RIGHT) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
@@ -699,26 +688,26 @@ export default function StockExchangeListing({
         </div>
 
         {/* RIGHT: OVERVIEW KPI CARDS IN A COMPACT RESPONSIVE GRID */}
-        <div className="md:col-span-2 lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-2.5 h-full">
+        <div className="md:col-span-2 lg:col-span-5 grid grid-cols-1 min-[290px]:grid-cols-2 gap-2 sm:gap-2.5 h-full">
           
           {/* 1. Portfolio Valuation - Champagne / Amber Cream & White */}
           <div 
             onClick={() => setActiveBreakdownMetric('valuation')}
-            className="bg-gradient-to-br from-amber-100/60 via-amber-50/30 to-white p-3 space-y-1 border border-amber-200/80 hover:border-amber-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-amber-100/60 via-amber-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-amber-200/80 hover:border-amber-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view asset-by-asset valuation breakdown"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Portfolio Valuation
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className="text-base sm:text-lg font-black font-mono text-slate-900 truncate">
+            <div className="text-sm sm:text-lg font-black font-mono text-slate-900 truncate">
               {(liveTotalNetWorth > 0 ? liveTotalNetWorth : marketOverview.totalValuation).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </div>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-mono">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[9px] sm:text-[10px] font-mono leading-tight">
               <span className={`font-bold ${hourlyStats.netWorthCoins > 0 ? 'text-emerald-500' : hourlyStats.netWorthCoins < 0 ? 'text-red-500' : 'text-blue-500'}`}>
                 {hourlyStats.netWorthCoins >= 0 ? '+' : ''}{hourlyStats.netWorthCoins.toFixed(1)} ({hourlyStats.netWorthPct >= 0 ? '+' : ''}{hourlyStats.netWorthPct.toFixed(2)}%)
               </span>
@@ -729,24 +718,24 @@ export default function StockExchangeListing({
           {/* 2. Base Daily Revenue - Mint / Emerald Cream & White */}
           <div 
             onClick={() => setActiveBreakdownMetric('revenue')}
-            className="bg-gradient-to-br from-emerald-100/60 via-emerald-50/30 to-white p-3 space-y-1 border border-emerald-200/80 hover:border-emerald-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-emerald-100/60 via-emerald-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-emerald-200/80 hover:border-emerald-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view company-by-company revenue breakdown"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Base Daily Revenue
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className={`text-base sm:text-lg font-black font-mono truncate ${
+            <div className={`text-sm sm:text-lg font-black font-mono truncate ${
               marketOverview.totalBaseGrossRevenue > 0 ? 'text-emerald-500' : marketOverview.totalBaseGrossRevenue < 0 ? 'text-red-500' : 'text-blue-500'
             }`}>
               {marketOverview.totalBaseGrossRevenue > 0 ? '+' : ''}{marketOverview.totalBaseGrossRevenue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-              <span className="text-[10px] font-normal text-slate-400 ml-1">/day</span>
+              <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">/day</span>
             </div>
-            <div className="text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
               <span>Gross output</span>
               <span className="text-slate-400 font-mono">Spot</span>
             </div>
@@ -755,22 +744,22 @@ export default function StockExchangeListing({
           {/* 3. Labor Cost / PP - Ice / Sky Blue Cream & White */}
           <div 
             onClick={() => setActiveBreakdownMetric('salaries')}
-            className="bg-gradient-to-br from-sky-100/60 via-sky-50/30 to-white p-3 space-y-1 border border-sky-200/80 hover:border-sky-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-sky-100/60 via-sky-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-sky-200/80 hover:border-sky-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view workforce payroll and average labor cost per PP"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Labor Cost / PP
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className="text-base sm:text-lg font-black font-mono text-slate-900 truncate">
+            <div className="text-sm sm:text-lg font-black font-mono text-slate-900 truncate">
               {(marketOverview.totalCompanyProducedPp > 0 ? (marketOverview.totalBaseLaborExpense / marketOverview.totalCompanyProducedPp) : 0).toFixed(3)}
-              <span className="text-[10px] font-normal text-slate-400 ml-1">BTC/PP</span>
+              <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">BTC/PP</span>
             </div>
-            <div className="text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
               <span>Workforce rate</span>
               <span className="text-slate-400 font-mono">Avg</span>
             </div>
@@ -779,22 +768,22 @@ export default function StockExchangeListing({
           {/* 4. Base Salaries Paid - Peach / Rose Cream & White */}
           <div 
             onClick={() => setActiveBreakdownMetric('salaries')}
-            className="bg-gradient-to-br from-rose-100/60 via-rose-50/30 to-white p-3 space-y-1 border border-rose-200/80 hover:border-rose-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-rose-100/60 via-rose-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-rose-200/80 hover:border-rose-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view worker roster and payable salary breakdown"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Base Salaries Paid
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className={`text-base sm:text-lg font-black font-mono truncate ${marketOverview.totalBaseLaborExpense > 0 ? 'text-red-500' : 'text-blue-500'}`}>
+            <div className={`text-sm sm:text-lg font-black font-mono truncate ${marketOverview.totalBaseLaborExpense > 0 ? 'text-red-500' : 'text-blue-500'}`}>
               {marketOverview.totalBaseLaborExpense > 0 ? '-' : ''}{marketOverview.totalBaseLaborExpense.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-              <span className="text-[10px] font-normal text-slate-400 ml-1">/day</span>
+              <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">/day</span>
             </div>
-            <div className="text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
               <span>Emps: -{marketOverview.totalWorkerWages.toFixed(1)}</span>
               <span className="text-slate-400 font-mono">Mgr: -{marketOverview.totalManagerCost.toFixed(1)}</span>
             </div>
@@ -803,22 +792,22 @@ export default function StockExchangeListing({
           {/* 5. Base Daily Profit - Teal / Jade Cream & White */}
           <div 
             onClick={() => setActiveBreakdownMetric('profit')}
-            className="bg-gradient-to-br from-teal-100/60 via-emerald-50/30 to-white p-3 space-y-1 border border-teal-200/80 hover:border-teal-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-teal-100/60 via-emerald-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-teal-200/80 hover:border-teal-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view company-by-company profit statement"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Base Daily Profit
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className={`text-base sm:text-lg font-black font-mono truncate ${marketOverview.baseDailyProfit > 0 ? 'text-emerald-500' : marketOverview.baseDailyProfit < 0 ? 'text-red-500' : 'text-blue-500'}`}>
+            <div className={`text-sm sm:text-lg font-black font-mono truncate ${marketOverview.baseDailyProfit > 0 ? 'text-emerald-500' : marketOverview.baseDailyProfit < 0 ? 'text-red-500' : 'text-blue-500'}`}>
               {marketOverview.baseDailyProfit >= 0 ? '+' : ''}{marketOverview.baseDailyProfit.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-              <span className="text-[10px] font-normal text-slate-400 ml-1">/day</span>
+              <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">/day</span>
             </div>
-            <div className="text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
               <span>Net profit</span>
               <span className={`font-mono font-bold ${marketOverview.baseNetMarginPct > 0 ? 'text-emerald-500' : marketOverview.baseNetMarginPct < 0 ? 'text-red-500' : 'text-blue-500'}`}>{marketOverview.baseNetMarginPct.toFixed(1)}% margin</span>
             </div>
@@ -827,22 +816,22 @@ export default function StockExchangeListing({
           {/* 6. Operating Facilities - Light Purple and White Cream */}
           <div 
             onClick={() => setActiveBreakdownMetric('valuation')}
-            className="bg-gradient-to-br from-purple-100/70 via-purple-50/30 to-white p-3 space-y-1 border border-purple-200/80 hover:border-purple-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-purple-100/70 via-purple-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-purple-200/80 hover:border-purple-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view all enterprise facilities"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Operating Facilities
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className="text-base sm:text-lg font-black font-mono text-slate-900 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <div className="text-sm sm:text-lg font-black font-mono text-slate-900 flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
               <span>{activeCompanies.length}/{maxCompanySlots}</span>
-              <span className="text-[10px] font-normal text-slate-500">Companies</span>
+              <span className="text-[9px] sm:text-[10px] font-normal text-slate-500">Companies</span>
             </div>
-            <div className="text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
               <span>Enterprises</span>
               {disabledCompanies.length > 0 ? (
                 <span className="text-slate-600 font-bold font-mono flex items-center gap-1">
@@ -857,25 +846,25 @@ export default function StockExchangeListing({
           {/* 7. Total Enterprise PP - Orange Cream and White */}
           <div 
             onClick={() => setActiveBreakdownMetric('pp')}
-            className="bg-gradient-to-br from-orange-100/70 via-orange-50/30 to-white p-3 space-y-1 border border-orange-200/80 hover:border-orange-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-orange-100/70 via-orange-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-orange-200/80 hover:border-orange-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view engine, worker, and self-work PP breakdown"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Total Enterprise PP
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className="text-base sm:text-lg font-black font-mono text-slate-900 flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
+            <div className="text-sm sm:text-lg font-black font-mono text-slate-900 flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
               <span>{marketOverview.totalCompanyProducedPp.toFixed(1)}</span>
-              <span className="text-[10px] font-normal text-slate-400">PP/d</span>
-              <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-orange-100/90 text-orange-950 rounded">
+              <span className="text-[9px] sm:text-[10px] font-normal text-slate-400">PP/d</span>
+              <span className="px-1 py-0.5 text-[8.5px] sm:text-[9px] font-mono font-bold bg-orange-100/90 text-orange-950 rounded">
                 ~{Math.round(marketOverview.totalCompanyProducedPp / 1000)}k
               </span>
             </div>
-            <div className="text-[10px] text-slate-500 font-sans truncate">
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans truncate leading-tight">
               <span>Workforce yield</span>
             </div>
           </div>
@@ -883,21 +872,21 @@ export default function StockExchangeListing({
           {/* 8. Staff Deployment - Lavender / Violet Cream and White */}
           <div 
             onClick={() => setActiveBreakdownMetric('staff')}
-            className="bg-gradient-to-br from-violet-100/70 via-violet-50/30 to-white p-3 space-y-1 border border-violet-200/80 hover:border-violet-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
+            className="bg-gradient-to-br from-violet-100/70 via-violet-50/30 to-white p-2.5 sm:p-3 space-y-1 border border-violet-200/80 hover:border-violet-400 hover:shadow-xs transition-all cursor-pointer group relative flex flex-col justify-between rounded-xl h-full min-w-0 overflow-hidden"
             title="Click to view staff deployment and management capacity"
           >
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="text-slate-600 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider font-mono leading-tight min-w-0">
+            <div className="flex items-start justify-between gap-1.5 min-w-0">
+              <div className="text-slate-600 text-[9.5px] sm:text-[11px] font-bold uppercase tracking-wide sm:tracking-wider font-mono leading-tight min-w-0">
                 Staff Deployment
               </div>
               <span className="text-[9px] text-slate-400 group-hover:text-amber-800 transition-colors font-mono inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                 <span className="hidden xl:inline">Breakdown</span> <ExternalLink className="w-2.5 h-2.5" />
               </span>
             </div>
-            <div className="text-base sm:text-lg font-black font-mono text-slate-900 truncate">
-              {marketOverview.totalWorkers} <span className="text-[10px] font-normal text-slate-400">/ {maxHiringSlots}</span>
+            <div className="text-sm sm:text-lg font-black font-mono text-slate-900 truncate">
+              {marketOverview.totalWorkers} <span className="text-[9px] sm:text-[10px] font-normal text-slate-400">/ {maxHiringSlots}</span>
             </div>
-            <div className="text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
               <span>+{marketOverview.totalManagers || 0} Mgr</span>
               <span className="text-emerald-700 font-bold font-mono">{Math.max(0, maxHiringSlots - marketOverview.totalWorkers)} open</span>
             </div>
@@ -941,7 +930,7 @@ export default function StockExchangeListing({
             <thead>
               <tr className="bg-slate-100/90 text-slate-700 uppercase font-mono font-bold tracking-wider text-[11px]">
                 <th className="py-3 px-3 w-10 text-center">#</th>
-                <SortHeader label="Company" sortKey="name" sort={sort} onSort={handleSort} className="min-w-[180px]" />
+                <SortHeader label="Company" sortKey="name" sort={sort} onSort={handleSort} className="min-w-[132px] md:min-w-[180px]" />
                 <SortHeader label="Commodity" sortKey="commodity" sort={sort} onSort={handleSort} className="min-w-[110px]" />
                 <SortHeader label="Engine / Storage" sortKey="engine" sort={sort} onSort={handleSort} className="min-w-[110px]" />
                 <SortHeader label="Daily PP (24h)" sortKey="dailyPp" sort={sort} onSort={handleSort} align="right" />
@@ -1007,35 +996,36 @@ export default function StockExchangeListing({
                       </td>
 
                       {/* Company Name & Ticker */}
-                      <td className="py-3.5 px-3">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 rounded-none bg-white/80 border border-slate-200/60 shadow-xs flex items-center justify-center shrink-0">
-                            <ItemIcon itemCode={c.itemCode} size={20} />
+                      <td className="py-2.5 md:py-3.5 px-2 md:px-3">
+                        <div className="flex items-center space-x-2 md:space-x-3 min-w-0">
+                          <div className="w-6 h-6 md:w-8 md:h-8 rounded-none bg-white/80 border border-slate-200/60 shadow-xs flex items-center justify-center shrink-0">
+                            <ItemIcon itemCode={c.itemCode} size={16} className="md:hidden" />
+                            <ItemIcon itemCode={c.itemCode} size={20} className="hidden md:block" />
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center space-x-1.5">
-                              <span className={`font-extrabold group-hover:text-blue-700 transition font-sans text-sm truncate flex items-center gap-1.5 ${disabled ? 'text-slate-700' : 'text-slate-900'}`}>
-                                {disabled && <span className="text-xs shrink-0 select-none" title="Disabled Facility">💔</span>}
-                                <span>{c.name}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center space-x-1 min-w-0">
+                              <span className={`font-extrabold group-hover:text-blue-700 transition font-sans text-xs md:text-sm truncate flex items-center gap-1 min-w-0 ${disabled ? 'text-slate-700' : 'text-slate-900'}`}>
+                                {disabled && <span className="text-[11px] shrink-0 select-none" title="Disabled Facility">💔</span>}
+                                <span className="truncate">{c.name}</span>
                               </span>
                               {disabled && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
+                                <span className="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
                                   <span>💔</span>
                                   <span>Disabled</span>
                                 </span>
                               )}
                               {c.isRealGameCompany && (
-                                <span className="inline-flex items-center text-emerald-700" title="Verified Game Facility">
+                                <span className="hidden sm:inline-flex items-center text-emerald-700 shrink-0" title="Verified Game Facility">
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-sans truncate">
+                            <div className="text-[10px] md:text-[11px] text-slate-500 font-sans truncate">
                               <span className="font-bold text-slate-700">{c.countryCode}</span>
                               {c.mainCity ? ` • ${c.mainCity}` : ''}
                               {c.regionName ? ` (${c.regionName})` : ''}
                             </div>
-                            <div className="text-[10px] text-amber-600 font-sans font-medium flex items-center gap-1 mt-0.5">
+                            <div className="hidden md:flex text-[10px] text-amber-600 font-sans font-medium items-center gap-1 mt-0.5">
                               <span>(click for analysis)</span>
                             </div>
                           </div>

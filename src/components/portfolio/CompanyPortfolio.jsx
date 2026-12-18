@@ -511,7 +511,10 @@ export default function CompanyPortfolio({
   onOpenSyncModal,
   onRefreshPrices,
   onUpdateDossier,
-  onNavigateToTerminal
+  onNavigateToTerminal,
+  onRegisterRefresh,
+  onPortfolioRefreshingChange,
+  onListingViewChange
 }) {
   const user = dossier?.user;
   const userCompanies = dossier?.companies || [];
@@ -1316,6 +1319,21 @@ export default function CompanyPortfolio({
       setIsRefreshingLive(false);
     }
   };
+
+  // Expose refresh to parent (header icon)
+  useEffect(() => {
+    onRegisterRefresh?.(() => handleRefreshActiveCompany());
+  }, [onRegisterRefresh]);
+
+  // Notify parent of refreshing state
+  useEffect(() => {
+    onPortfolioRefreshingChange?.(isRefreshingLive);
+  }, [isRefreshingLive, onPortfolioRefreshingChange]);
+
+  // Notify parent of listing view state
+  useEffect(() => {
+    onListingViewChange?.(viewMode === 'listing');
+  }, [viewMode, onListingViewChange]);
 
   // Dynamic fill theme for warehouse storage
   const storageFillTheme = useMemo(() => {

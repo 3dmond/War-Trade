@@ -304,6 +304,45 @@ a[href*="tradingview.com"],
   }
 }
 
+/* Companies listing on small screens (< 768px): let the # column scroll away naturally,
+   and keep a compact sticky COMPANY column pinned at left: 0 so users always know which
+   company row they are analyzing while leaving plenty of width for metric columns. */
+@media (max-width: 767px) {
+  table.companies-table thead tr th:nth-child(2),
+  table.companies-table tbody tr td:nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 39;
+    width: clamp(8.25rem, 38vw, 10.5rem);
+    min-width: 8.25rem;
+    max-width: 10.5rem;
+    overflow: hidden;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    border-right: 2px solid #e2e8f0;
+    background-color: #ffffff;
+    background-clip: padding-box;
+  }
+  table.companies-table thead tr th:nth-child(2) {
+    z-index: 41;
+    background-color: #f8fafc;
+  }
+  table.companies-table tbody tr:hover td:nth-child(2) {
+    background-color: #f1f5f9;
+  }
+  .dark table.companies-table thead tr th:nth-child(2) {
+    background-color: #161c2a !important;
+    border-right-color: #252e42 !important;
+  }
+  .dark table.companies-table tbody tr td:nth-child(2) {
+    background-color: #101520 !important;
+    border-right-color: #252e42 !important;
+  }
+  .dark table.companies-table tbody tr:hover td:nth-child(2) {
+    background-color: #1b2233 !important;
+  }
+}
+
 /* Ranks tables: sticky column headers stay pinned at the top while scrolling rows vertically */
 table.ranks-table thead th {
   position: sticky;
