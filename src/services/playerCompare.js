@@ -96,9 +96,9 @@ export async function searchCitizens(text) {
   const query = (text || '').trim();
   if (query.length < 2) return [];
   const ids = await api.searchUsers(query);
-  const lite = await Promise.all(
-    (Array.isArray(ids) ? ids : []).slice(0, 10).map((id) => api.getUserLite(id))
-  );
+  const topIds = (Array.isArray(ids) ? ids : []).slice(0, 10);
+  const liteMap = await api.getUserLites(topIds);
+  const lite = topIds.map((id) => liteMap[id]);
   return lite
     .filter(Boolean)
     .sort((a, b) => num(b?.leveling?.level) - num(a?.leveling?.level));

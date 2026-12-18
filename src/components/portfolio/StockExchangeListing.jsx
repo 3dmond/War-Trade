@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   ChevronRight, 
   CheckCircle2,
@@ -15,7 +15,9 @@ import {
   Building2,
   Cpu,
   Coins,
-  MapPin
+  MapPin,
+  RefreshCw,
+  Loader2
 } from 'lucide-react';
 import ItemIcon from '../common/ItemIcon';
 import MetricBreakdownModal from './MetricBreakdownModal';
@@ -197,6 +199,7 @@ export default function StockExchangeListing({
   priceChanges24h = {},
   onSelectCompany,
   onRefreshLive,
+  onInitialReady,
   isRefreshingLive = false,
   managementLevel = 0,
   maxHiringSlots = 4
@@ -331,21 +334,54 @@ export default function StockExchangeListing({
 
   // Dynamic Country Resolution (user.country is official citizenship, e.g. Israel)
   const [resolvedCountry, setResolvedCountry] = useState(null);
+  const initialReadyNotifiedRef = useRef(false);
+  const onInitialReadyRef = useRef(onInitialReady);
+  onInitialReadyRef.current = onInitialReady;
 
   useEffect(() => {
     let isMounted = true;
+    const jobs = [];
+
     if (user?.country && /^[a-f\d]{24}$/i.test(user.country)) {
-      api.getCountryById(user.country).then(c => {
+      jobs.push(api.getCountryById(user.country).then(c => {
         if (isMounted && c) {
           setResolvedCountry({
             code: c.code?.toUpperCase(),
             name: c.name
           });
         }
-      }).catch(() => {});
+      }).catch(() => {}));
     }
+
+    if (user?.homeRegionName) {
+      setResolvedHomeRegion(`${user.homeRegionName}${user.homeCountryCode ? ` (${user.homeCountryCode})` : ''}`);
+    } else if (user?.region && /^[a-f\d]{24}$/i.test(user.region)) {
+      jobs.push(api.getRegionById(user.region).then(r => {
+        if (isMounted && r) {
+          setResolvedHomeRegion(`${r.name || 'Regional Sector'}${r.countryCode ? ` (${r.countryCode.toUpperCase()})` : ''}`);
+        }
+      }).catch(() => {}));
+    }
+
+    if (user?.currentLocationName) {
+      setResolvedCurrentLoc(`${user.currentLocationName}${user.currentCountryCode ? ` (${user.currentCountryCode})` : ''}`);
+    } else if (user?.location && /^[a-f\d]{24}$/i.test(user.location)) {
+      jobs.push(api.getRegionById(user.location).then(r => {
+        if (isMounted && r) {
+          setResolvedCurrentLoc(`${r.name || 'Regional Sector'}${r.countryCode ? ` (${r.countryCode.toUpperCase()})` : ''}`);
+        }
+      }).catch(() => {}));
+    }
+
+    Promise.allSettled(jobs).then(() => {
+      if (isMounted && !initialReadyNotifiedRef.current) {
+        initialReadyNotifiedRef.current = true;
+        onInitialReadyRef.current?.();
+      }
+    });
+
     return () => { isMounted = false; };
-  }, [user?.country]);
+  }, [user?.country, user?.region, user?.location, user?.homeRegionName, user?.currentLocationName, user?.currentCountryCode, user?.homeCountryCode]);
 
   // Region & Location resolution with live updates
   const [resolvedHomeRegion, setResolvedHomeRegion] = useState(() => {
@@ -362,30 +398,6 @@ export default function StockExchangeListing({
     return null;
   });
 
-  useEffect(() => {
-    let isMounted = true;
-    if (user?.homeRegionName) {
-      setResolvedHomeRegion(`${user.homeRegionName}${user.homeCountryCode ? ` (${user.homeCountryCode})` : ''}`);
-    } else if (user?.region && /^[a-f\d]{24}$/i.test(user.region)) {
-      api.getRegionById(user.region).then(r => {
-        if (isMounted && r) {
-          setResolvedHomeRegion(`${r.name || 'Regional Sector'}${r.countryCode ? ` (${r.countryCode.toUpperCase()})` : ''}`);
-        }
-      }).catch(() => {});
-    }
-
-    if (user?.currentLocationName) {
-      setResolvedCurrentLoc(`${user.currentLocationName}${user.currentCountryCode ? ` (${user.currentCountryCode})` : ''}`);
-    } else if (user?.location && /^[a-f\d]{24}$/i.test(user.location)) {
-      api.getRegionById(user.location).then(r => {
-        if (isMounted && r) {
-          setResolvedCurrentLoc(`${r.name || 'Regional Sector'}${r.countryCode ? ` (${r.countryCode.toUpperCase()})` : ''}`);
-        }
-      }).catch(() => {});
-    }
-
-    return () => { isMounted = false; };
-  }, [user?.region, user?.location, user?.homeRegionName, user?.currentLocationName, user?.currentCountryCode, user?.homeCountryCode]);
 
   const homeRegionDisplay = resolvedHomeRegion 
     || (companies[0] ? `${companies[0].regionName} (${companies[0].countryCode})` : 'Central District (HQ)');
@@ -589,6 +601,18 @@ export default function StockExchangeListing({
     return (
     <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-4 space-y-5 select-none font-sans">
       
+      <div className="flex items-center justify-end">
+        <button
+          type="button"
+          onClick={onRefreshLive}
+          disabled={isRefreshingLive || !onRefreshLive}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          {isRefreshingLive ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+          <span>{isRefreshingLive ? 'Refreshing…' : 'Refresh live'}</span>
+        </button>
+      </div>
+
       {/* 1. TOP DASHBOARD: 3-PART UNIFIED LAYOUT (USER CARD LEFT, NET WORTH BREAKDOWN CENTER, OVERVIEW CARDS RIGHT) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
         

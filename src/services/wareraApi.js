@@ -202,32 +202,39 @@ export class WarEraService {
     } catch {}
 
     const uniqueCodes = [...new Set(itemCodes)];
-    await Promise.all(uniqueCodes.map(async code => {
-      try {
-        const realCode = (code === 'mysteriousPlant') ? 'coca' : (code === 'pill') ? 'cocain' : code;
-        const data = await this.getItemTrading(realCode);
+    const realCodeOf = (code) => (code === 'mysteriousPlant' ? 'coca' : (code === 'pill' ? 'cocain' : code));
+    const realCodes = [...new Set(uniqueCodes.map(realCodeOf))];
+    try {
+      const rows = await this.callTrpcBatch(
+        realCodes.map((realCode) => ({ endpoint: 'itemTrading.getItemTrading', input: { itemCode: realCode } }))
+      );
+      const entriesByReal = {};
+      rows.forEach((row, index) => {
+        const data = row?.data;
         const vals = data?.values || [];
-        if (vals.length >= 2) {
-          const today = vals[vals.length - 1]?.avgValue || data?.currentValue;
-          const yesterday = vals[vals.length - 2]?.avgValue;
-          if (typeof today === 'number' && typeof yesterday === 'number' && yesterday > 0) {
-            const changePct = ((today - yesterday) / yesterday) * 100;
-            const changeDiff = today - yesterday;
-            const entry = {
-              today,
-              yesterday,
-              changePct,
-              changeDiff
-            };
-            changes[code] = entry;
-            if (code === 'coca') changes.mysteriousPlant = entry;
-            if (code === 'cocain') changes.pill = entry;
-            if (code === 'pill') changes.cocain = entry;
-            if (code === 'mysteriousPlant') changes.coca = entry;
-          }
-        }
-      } catch (e) {}
-    }));
+        if (vals.length < 2) return;
+        const today = vals[vals.length - 1]?.avgValue || data?.currentValue;
+        const yesterday = vals[vals.length - 2]?.avgValue;
+        if (typeof today !== 'number' || typeof yesterday !== 'number' || !(yesterday > 0)) return;
+        entriesByReal[realCodes[index]] = {
+          today,
+          yesterday,
+          changePct: ((today - yesterday) / yesterday) * 100,
+          changeDiff: today - yesterday
+        };
+      });
+      uniqueCodes.forEach((code) => {
+        const entry = entriesByReal[realCodeOf(code)];
+        if (!entry) return;
+        changes[code] = entry;
+        if (code === 'coca') changes.mysteriousPlant = entry;
+        if (code === 'cocain') changes.pill = entry;
+        if (code === 'pill') changes.cocain = entry;
+        if (code === 'mysteriousPlant') changes.coca = entry;
+      });
+    } catch (e) {
+      console.warn('Failed to fetch 24h price changes:', e.message);
+    }
 
     try {
       if (typeof localStorage !== 'undefined') {
@@ -437,6 +444,40 @@ export class WarEraService {
     }
   }
 
+  /**
+   * Read many lite user records in one batched request. Results are also
+   * stored in the lite cache so later single reads are instant.
+   */
+  async getUserLites(userIds = []) {
+    const ids = [...new Set(userIds.filter(Boolean))];
+    const result = {};
+    if (ids.length === 0) return result;
+    if (!this._userLiteCache) this._userLiteCache = new Map();
+    const missing = [];
+    ids.forEach((id) => {
+      if (this._userLiteCache.has(id)) {
+        result[id] = this._userLiteCache.get(id);
+      } else {
+        missing.push(id);
+      }
+    });
+    if (missing.length === 0) return result;
+    try {
+      const rows = await this.callTrpcBatch(
+        missing.map((id) => ({ endpoint: 'user.getUserLite', input: { userId: id } }))
+      );
+      rows.forEach((row, index) => {
+        const data = row?.data || null;
+        result[missing[index]] = data;
+        if (data) this._userLiteCache.set(missing[index], data);
+      });
+    } catch (e) {
+      const fallback = await Promise.all(missing.map((id) => this.getUserLite(id)));
+      missing.forEach((id, index) => { result[id] = fallback[index]; });
+    }
+    return result;
+  }
+
   async getUserById(userId) {
     try {
       return await this.callTrpc('user.getUserById', { userId });
@@ -631,18 +672,25 @@ export class WarEraService {
     }
   }
 
-  async getCompanyFull(companyId, ownerUser = null) {
+  async getCompanyFull(companyId, ownerUser = null, preloaded = null) {
     try {
-      const comp = await this.getCompanyById(companyId);
+      const comp = preloaded ? preloaded.comp : await this.getCompanyById(companyId);
       if (!comp) return null;
 
       // v0.27+: fetch actual company employees and manager in parallel
-      const [rawEmployees, regionData, productionBonusData, managerDoc] = await Promise.all([
-        this.getCompanyEmployees(companyId),
-        comp.region ? this.getRegionById(comp.region) : null,
-        this.getCompanyProductionBonus(companyId),
-        this.callTrpc('manager.getByCompanyId', { companyId }).catch(() => null)
-      ]);
+      const [rawEmployees, regionData, productionBonusData, managerDoc] = preloaded
+        ? await Promise.all([
+            preloaded.rawEmployees || [],
+            comp.region ? this.getRegionById(comp.region) : null,
+            preloaded.productionBonusData || null,
+            preloaded.managerDoc || null
+          ])
+        : await Promise.all([
+            this.getCompanyEmployees(companyId),
+            comp.region ? this.getRegionById(comp.region) : null,
+            this.getCompanyProductionBonus(companyId),
+            this.callTrpc('manager.getByCompanyId', { companyId }).catch(() => null)
+          ]);
 
       const isCompanyDocDisabled = Boolean(
         comp.disabledAt ||
@@ -681,22 +729,22 @@ export class WarEraService {
 
       // Resolve each worker's official game profile picture (and name/level) when a
       // linked game account exists, so the workforce can show real avatars.
-      const employees = await Promise.all((rawEnriched || []).map(async (w) => {
+      const missingAvatarIds = [...new Set((rawEnriched || [])
+        .filter((w) => !w.avatarUrl && w.userId)
+        .map((w) => w.userId))];
+      const liteUsers = missingAvatarIds.length ? await this.getUserLites(missingAvatarIds) : {};
+      const employees = (rawEnriched || []).map((w) => {
         if (w.avatarUrl || !w.userId) return w;
-        try {
-          const u = await this.getUserLite(w.userId);
-          if (!u) return w;
-          return {
-            ...w,
-            avatarUrl: u.avatarUrl || w.avatarUrl || null,
-            username: w.username || u.username || w.name,
-            name: w.name || u.username || w.username,
-            level: w.level || u?.leveling?.level || null
-          };
-        } catch (e) {
-          return w;
-        }
-      }));
+        const u = liteUsers[w.userId];
+        if (!u) return w;
+        return {
+          ...w,
+          avatarUrl: u.avatarUrl || w.avatarUrl || null,
+          username: w.username || u.username || w.name,
+          name: w.name || u.username || w.username,
+          level: w.level || u?.leveling?.level || null
+        };
+      });
 
       let owner = ownerUser;
       if (!owner && comp.user) {
@@ -799,13 +847,43 @@ export class WarEraService {
 
       if (allCompanyIds.length === 0) return [];
       
-      // Fetch full company details (employees now retrieved via employee.getCompanyEmployees)
+      // Fetch full company details in batched requests. One batch reads the
+      // company doc, workers, production bonus and manager for every company
+      // in the chunk, so the rate limiter does not stall on each call.
       const companies = [];
       const batchSize = 4;
       for (let i = 0; i < allCompanyIds.length; i += batchSize) {
         const batch = allCompanyIds.slice(i, i + batchSize);
+        const prefetched = new Map();
+        try {
+          const entries = [];
+          batch.forEach((companyId) => {
+            entries.push(
+              { endpoint: 'company.getById', input: { companyId } },
+              { endpoint: 'employee.getCompanyEmployees', input: { companyId } },
+              { endpoint: 'company.getProductionBonus', input: { companyId } },
+              { endpoint: 'manager.getByCompanyId', input: { companyId } }
+            );
+          });
+          const rows = await this.callTrpcBatch(entries);
+          batch.forEach((companyId, index) => {
+            const compRow = rows[index * 4];
+            const employeesRow = rows[index * 4 + 1];
+            // Load this company through the normal path if a key read failed.
+            if (compRow?.data && employeesRow?.data) {
+              prefetched.set(companyId, {
+                comp: compRow.data,
+                rawEmployees: employeesRow.data,
+                productionBonusData: rows[index * 4 + 2]?.data || null,
+                managerDoc: rows[index * 4 + 3]?.data || null
+              });
+            }
+          });
+        } catch (e) {
+          // Fall through to the normal single-company path.
+        }
         const batchResults = await Promise.all(
-          batch.map(cid => this.getCompanyFull(cid, ownerUser))
+          batch.map((cid) => this.getCompanyFull(cid, ownerUser, prefetched.get(cid) || null))
         );
         companies.push(...batchResults.filter(Boolean));
       }
@@ -837,41 +915,72 @@ export class WarEraService {
 
       const companies = [];
       const ppMoney = await this.getPpMoneyCached();
-      const batchSize = 6;
-      for (let i = 0; i < allIds.length; i += batchSize) {
-        const batch = await Promise.all(
-          allIds.slice(i, i + batchSize).map(async (companyId) => {
-            try {
-              const [comp, rawEmployees, managerDoc] = await Promise.all([
-                this.getCompanyById(companyId),
-                this.getCompanyEmployees(companyId),
-                this.callTrpc('manager.getByCompanyId', { companyId }).catch(() => null)
-              ]);
-              if (!comp) return null;
-              const employees = this.enrichEmployees(
-                Array.isArray(rawEmployees) ? rawEmployees : [],
-                { id: companyId, name: comp.name, itemCode: comp.itemCode },
-                this.lastPrices || {},
-                ppMoney
-              );
-              return {
-                _id: comp._id || companyId,
-                id: comp._id || companyId,
-                name: comp.name,
-                itemCode: comp.itemCode,
-                employees,
-                workers: employees,
-                workerCount: employees.length,
-                managerPay: (managerDoc?.hourlyWage || 0) * 24,
-                manager: managerDoc ? { hourlyWage: managerDoc.hourlyWage || 0 } : null
-              };
-            } catch (e) {
-              console.warn(`Light company fetch failed for ${companyId}:`, e.message);
-              return null;
-            }
-          })
+      const batchSize = 8;
+      const makeCompany = (companyId, comp, rawEmployees, managerDoc) => {
+        if (!comp) return null;
+        const employees = this.enrichEmployees(
+          Array.isArray(rawEmployees) ? rawEmployees : [],
+          { id: companyId, name: comp.name, itemCode: comp.itemCode },
+          this.lastPrices || {},
+          ppMoney
         );
-        companies.push(...batch.filter(Boolean));
+        return {
+          _id: comp._id || companyId,
+          id: comp._id || companyId,
+          name: comp.name,
+          itemCode: comp.itemCode,
+          employees,
+          workers: employees,
+          workerCount: employees.length,
+          managerPay: (managerDoc?.hourlyWage || 0) * 24,
+          manager: managerDoc ? { hourlyWage: managerDoc.hourlyWage || 0 } : null
+        };
+      };
+      const fetchSingle = async (companyId) => {
+        try {
+          const [comp, rawEmployees, managerDoc] = await Promise.all([
+            this.getCompanyById(companyId),
+            this.getCompanyEmployees(companyId),
+            this.callTrpc('manager.getByCompanyId', { companyId }).catch(() => null)
+          ]);
+          return makeCompany(companyId, comp, rawEmployees, managerDoc);
+        } catch (e) {
+          console.warn(`Light company fetch failed for ${companyId}:`, e.message);
+          return null;
+        }
+      };
+      for (let i = 0; i < allIds.length; i += batchSize) {
+        const chunk = allIds.slice(i, i + batchSize);
+        try {
+          const entries = [];
+          chunk.forEach((companyId) => {
+            entries.push(
+              { endpoint: 'company.getById', input: { companyId } },
+              { endpoint: 'employee.getCompanyEmployees', input: { companyId } },
+              { endpoint: 'manager.getByCompanyId', input: { companyId } }
+            );
+          });
+          const rows = await this.callTrpcBatch(entries);
+          const failed = [];
+          chunk.forEach((companyId, index) => {
+            const comp = rows[index * 3]?.data;
+            const rawEmployees = rows[index * 3 + 1]?.data;
+            const managerDoc = rows[index * 3 + 2]?.data;
+            if (!comp || rawEmployees === undefined) {
+              failed.push(companyId);
+              return;
+            }
+            const built = makeCompany(companyId, comp, rawEmployees, managerDoc);
+            if (built) companies.push(built);
+          });
+          if (failed.length > 0) {
+            const batch = await Promise.all(failed.map(fetchSingle));
+            companies.push(...batch.filter(Boolean));
+          }
+        } catch (batchError) {
+          const batch = await Promise.all(chunk.map(fetchSingle));
+          companies.push(...batch.filter(Boolean));
+        }
       }
       return companies;
     } catch (e) {
@@ -985,11 +1094,10 @@ export class WarEraService {
         throw new Error(`No players found matching "${input}". Check the spelling or paste your profile link directly.`);
       }
 
-      // Fetch candidate usernames to match exact or best match
-      const candidates = await Promise.all(
-        candidateIds.slice(0, 15).map(id => this.getUserLite(id))
-      );
-      const valid = candidates.filter(Boolean);
+      // Fetch candidate usernames in one batch to match exact or best match
+      const candidateIdsToRead = candidateIds.slice(0, 15);
+      const candidateMap = await this.getUserLites(candidateIdsToRead);
+      const valid = candidateIdsToRead.map((id) => candidateMap[id]).filter(Boolean);
       
       const cleanTarget = cleanInput.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
       valid.sort((a, b) => {
@@ -1015,7 +1123,10 @@ export class WarEraService {
       throw new Error(`User with ID ${userId} was not found on WarEra.`);
     }
 
-    // Resolve user country (citizenship), home region and current location
+    // Resolve user country, home region, current location and companies in
+    // parallel. The companies read is the slowest part, so it must not wait
+    // for the location lookups.
+    const companiesPromise = this.getUserCompanies(userId, userProfile);
     try {
       const [homeRegionData, currentLocationData, userCountryData] = await Promise.all([
         userProfile.region ? this.getRegionById(userProfile.region) : null,
@@ -1045,7 +1156,7 @@ export class WarEraService {
     }
 
     // Fetch all user companies — workers embedded in company docs (v0.27+)
-    const companies = await this.getUserCompanies(userId, userProfile);
+    const companies = await companiesPromise;
 
     // Ensure all companies have complete owner metadata
     const enrichedCompanies = (companies || []).map(comp => ({

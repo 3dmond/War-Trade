@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { RECIPES, ENGINE_UPGRADE_TIERS, STORAGE_UPGRADE_TIERS, getBreakRoomCapacity } from '../../data/gameData';
 import { api } from '../../services/wareraApi';
+import { startLoading, stopLoading, trackLoading } from '../../services/loadingStore';
 import { calculatePortfolioOverview, mapCompanyFromDossier, isCompanyDisabled, getWorkerIndividualBonusBreakdown } from '../../data/marketMath';
 import { getTraitInfo } from '../../data/employeeTraits';
 import ItemIcon from '../common/ItemIcon';
@@ -503,6 +504,7 @@ export default function CompanyPortfolio({
   prices = {}, 
   ppMoney = {},
   focusCompanyId = null,
+  onInitialLoadsReady,
   onFocusHandled,
   onOpenPlayer,
   onOpenSyncModal,
@@ -512,14 +514,29 @@ export default function CompanyPortfolio({
 }) {
   const user = dossier?.user;
   const userCompanies = dossier?.companies || [];
+  const initialReadyRef = useRef({ market: false, location: false, done: false });
+  const skipDossierEffectRef = useRef(null);
+  const markInitialReady = (key) => {
+    const ready = initialReadyRef.current;
+    if (key) ready[key] = true;
+    if (!ready.done && ready.market && ready.location) {
+      ready.done = true;
+      onInitialLoadsReady?.();
+    }
+  };
 
   // Owner management skill and global enterprise production bonus
   const ownerMgmtSkill = user?.skills?.management;
   const ownerMgmtLevel = ownerMgmtSkill?.level ?? 0;
   const ownerMgmtBonusPct = (ownerMgmtSkill?.value || (ownerMgmtLevel > 0 ? ownerMgmtLevel + 1 : 0)) * 2;
 
-  // Active selected company ID - initialized to real company if present
+  // Active selected company ID - initialized to real company if present, or
+  // the company from the history entry that opened this page.
   const [selectedCompanyId, setSelectedCompanyId] = useState(() => {
+    const historyState = window.history.state || {};
+    if (historyState.warEraView === 'details' && historyState.companyId) {
+      return historyState.companyId;
+    }
     return userCompanies?.[0]?._id || userCompanies?.[0]?.id || 'c1';
   });
 
@@ -529,9 +546,9 @@ export default function CompanyPortfolio({
   const [insourceOverrides, setInsourceOverrides] = useState({});
 
   // Portfolio View Mode: 'listing' (Stock Exchange homepage) | 'details' (Company deep-dive)
-  const [viewMode, setViewMode] = useState('listing');
+  const [viewMode, setViewMode] = useState(() => (window.history.state?.warEraView === 'details' ? 'details' : 'listing'));
   // Portfolio section: 'companies' (the portfolio itself) | 'compare' (citizen comparison)
-  const [section, setSection] = useState('companies');
+  const [section, setSection] = useState(() => (window.history.state?.warEraView === 'section' ? window.history.state.section : 'companies'));
   // A company that belongs to another player, opened from a link on another page.
   const [focusLoading, setFocusLoading] = useState(false);
   const [focusError, setFocusError] = useState('');
@@ -539,7 +556,7 @@ export default function CompanyPortfolio({
   // Every portfolio view gets its own browser history entry, so Back moves
   // one step inside the app instead of leaving the whole site.
   const openCompanyDetails = (compId) => {
-    window.history.pushState({ warEraView: 'details', companyId: compId }, '');
+    window.history.pushState({ ...(window.history.state || {}), warEraView: 'details', companyId: compId }, '');
     setSelectedCompanyId(compId);
     setViewMode('details');
   };
@@ -557,7 +574,7 @@ export default function CompanyPortfolio({
 
   const changeSection = (next) => {
     if (next === section) return;
-    window.history.pushState({ warEraView: 'section', section: next }, '');
+    window.history.pushState({ ...(window.history.state || {}), warEraView: 'section', section: next }, '');
     setSection(next);
   };
 
@@ -606,9 +623,19 @@ export default function CompanyPortfolio({
       if (isMounted && changes && Object.keys(changes).length > 0) {
         setPriceChanges24h(changes);
       }
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => {
+      if (isMounted) markInitialReady('market');
+    });
     return () => { isMounted = false; };
   }, []);
+
+  // When the page opens straight on details, or the listing is replaced before
+  // its location lookups finish, there is no location task to wait for.
+  useEffect(() => {
+    if (viewMode !== 'listing' || section !== 'companies') {
+      markInitialReady('location');
+    }
+  }, [viewMode, section]);
 
   // Filter: 'all' | 'withEmployees' | 'withoutEmployees'
   const [staffFilter, setStaffFilter] = useState('all');
@@ -655,6 +682,10 @@ export default function CompanyPortfolio({
   // Re-sync whenever incoming dossier/userCompanies changes. A company opened
   // from another page stays while the loaded player's own companies refresh.
   useEffect(() => {
+    if (skipDossierEffectRef.current === dossier) {
+      skipDossierEffectRef.current = null;
+      return;
+    }
     if (userCompanies && userCompanies.length > 0) {
       const mapped = userCompanies.map((c, i) => mapCompanyFromDossier(c, i, user));
       setCompanies((prev) => [...mapped, ...prev.filter((c) => c._external)]);
@@ -685,7 +716,7 @@ export default function CompanyPortfolio({
       setFocusLoading(true);
       setFocusError('');
       try {
-        const fresh = await api.getCompanyFull(focusCompanyId);
+        const fresh = await trackLoading('Loading company…', () => api.getCompanyFull(focusCompanyId));
         if (cancelled) return;
         if (!fresh) {
           setFocusError('This company could not be loaded.');
@@ -1211,6 +1242,7 @@ export default function CompanyPortfolio({
   const handleRefreshActiveCompany = async () => {
     if (isRefreshingLive) return;
     setIsRefreshingLive(true);
+    const loadingId = startLoading('Refreshing live company…');
     try {
       // 1. Fetch latest live prices & order books across all commodities
       if (onRefreshPrices) {
@@ -1225,6 +1257,7 @@ export default function CompanyPortfolio({
           const mapped = freshDossier.companies.map((c, i) => mapCompanyFromDossier(c, i, freshDossier.user, ppMoney));
           setCompanies(mapped);
           if (onUpdateDossier) {
+            skipDossierEffectRef.current = freshDossier;
             onUpdateDossier(freshDossier);
           }
         }
@@ -1253,6 +1286,7 @@ export default function CompanyPortfolio({
     } catch (e) {
       console.warn('Live refresh failed:', e);
     } finally {
+      stopLoading(loadingId);
       setIsRefreshingLive(false);
     }
   };
@@ -1387,6 +1421,7 @@ export default function CompanyPortfolio({
           }}
           onRefreshLive={handleRefreshActiveCompany}
           isRefreshingLive={isRefreshingLive}
+          onInitialReady={() => markInitialReady('location')}
           managementLevel={managementLevel}
           maxHiringSlots={maxHiringSlots}
         />

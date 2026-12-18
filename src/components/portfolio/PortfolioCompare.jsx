@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { getCountryFlag, resolveCountry } from '../../data/wareraCountries';
 import { loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
+import { trackLoading } from '../../services/loadingStore';
 
 function num(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -105,8 +106,10 @@ function PlayerSearch({ label, busy, error, onPick }) {
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const list = await searchCitizens(text);
-        if (live) setResults(list);
+        await trackLoading('Searching players…', async () => {
+          const list = await searchCitizens(text);
+          if (live) setResults(list);
+        });
       } finally {
         if (live) setSearching(false);
       }
@@ -242,15 +245,21 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
 
   function pick(key, userId) {
     setExtras((prev) => prev.map((slot) => (slot.key === key ? { ...slot, loading: true, error: '' } : slot)));
-    loadPlayerDossier(userId)
-      .then((dossier) => {
-        setExtras((prev) => prev.map((slot) => (slot.key === key ? { ...slot, loading: false, dossier } : slot)));
-      })
-      .catch((err) => {
-        setExtras((prev) => prev.map((slot) => (
-          slot.key === key ? { ...slot, loading: false, error: err.message || 'Could not load this player.' } : slot
-        )));
-      });
+    trackLoading('Loading player…', async () => {
+      let dossier = null;
+      let error = '';
+      try {
+        dossier = await loadPlayerDossier(userId);
+      } catch (err) {
+        error = err.message || 'Could not load this player.';
+      }
+      setExtras((prev) => prev.map((slot) => {
+        if (slot.key !== key) return slot;
+        return error
+          ? { ...slot, loading: false, error }
+          : { ...slot, loading: false, dossier };
+      }));
+    });
   }
 
   // Remove the player and close the gap, so the row shrinks with the group.

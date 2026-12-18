@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, Search, CheckCircle2, AlertCircle, X, Shield, Building2 } from 'lucide-react';
 import { api } from '../../services/wareraApi';
+import { trackLoading } from '../../services/loadingStore';
 
 export default function ProfileSyncModal({ isOpen, onClose, onSyncUser, currentUserData }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -19,8 +20,10 @@ export default function ProfileSyncModal({ isOpen, onClose, onSyncUser, currentU
     setExtractedDossier(null);
 
     try {
-      const dossier = await api.resolveUserFull(searchQuery.trim());
-      setExtractedDossier(dossier);
+      await trackLoading('Searching player…', async () => {
+        const dossier = await api.resolveUserFull(searchQuery.trim());
+        setExtractedDossier(dossier);
+      });
     } catch (err) {
       setErrorMsg(err.message || 'Error extracting profile details');
     } finally {

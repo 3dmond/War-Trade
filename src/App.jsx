@@ -8,6 +8,7 @@ import LandingPage from './components/layout/LandingPage';
 import { api, FALLBACK_PRICES } from './services/wareraApi';
 import { isRankScanning } from './services/rankStore';
 import { isIdleVisit } from './services/freshVisit';
+import { hasActiveUserLoad, startLoading, stopLoading, trackLoading, useLoadingTasks } from './services/loadingStore';
 import { RECIPES } from './data/gameData';
 
 const DOSSIER_REFRESH_MS = 30 * 1000;
@@ -60,13 +61,37 @@ export default function App() {
   // its first page (the portfolio listing).
   const [portfolioKey, setPortfolioKey] = useState(0);
   const [profileLoad, setProfileLoad] = useState(null);
+  const loadingTasks = useLoadingTasks();
   const profileLoadCancelledRef = useRef(false);
   const profileLoadPausedRef = useRef(false);
   const profileLoadResumeRef = useRef(null);
+  const portfolioKeyRef = useRef(portfolioKey);
+  portfolioKeyRef.current = portfolioKey;
+  const portfolioHoldRef = useRef(null);
+  const portfolioHoldTimerRef = useRef(null);
+
+  const releasePortfolioHold = () => {
+    if (portfolioHoldTimerRef.current) {
+      clearTimeout(portfolioHoldTimerRef.current);
+      portfolioHoldTimerRef.current = null;
+    }
+    if (portfolioHoldRef.current) {
+      stopLoading(portfolioHoldRef.current);
+      portfolioHoldRef.current = null;
+    }
+  };
+
+  const beginPortfolioHold = () => {
+    releasePortfolioHold();
+    portfolioHoldRef.current = startLoading('Loading portfolio…');
+    portfolioHoldTimerRef.current = setTimeout(() => {
+      releasePortfolioHold();
+    }, 20000);
+  };
 
   // Store the initial profile snapshot in the first history entry.
   useEffect(() => {
-    window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+    window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -76,14 +101,16 @@ export default function App() {
     if (tab === activeTab) return;
     const nextFocus = tab !== 'portfolio' ? null : focusCompanyId;
     if (tab !== 'portfolio') setFocusCompanyId(null);
-    window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
-    window.history.pushState({ warEraTab: tab, dossier, focusCompanyId: nextFocus, portfolioKey }, '');
+    window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+    window.history.pushState({ ...(window.history.state || {}), warEraTab: tab, dossier, focusCompanyId: nextFocus, portfolioKey }, '');
     setActiveTab(tab);
   };
 
   useEffect(() => {
     const onPop = (event) => {
       const st = event.state || {};
+      const isNewPortfolio = typeof st.portfolioKey === 'number' && st.portfolioKey !== portfolioKeyRef.current;
+      if (st.dossier && isNewPortfolio) beginPortfolioHold();
       if (st.dossier) setDossier(st.dossier);
       setActiveTab(st.warEraTab || 'portfolio');
       setFocusCompanyId(st.focusCompanyId ?? null);
@@ -128,6 +155,8 @@ export default function App() {
   // Refresh live spot prices and order book depth. force = true always gets
   // fresh game data (prices, order book and PP values).
   const refreshPrices = async (force = false) => {
+    // Background market refreshes must not overlap a user-started load.
+    if (!force && hasActiveUserLoad()) return;
     setIsRefreshingPrices(true);
     try {
       const itemCodes = RECIPES.map(r => r.id);
@@ -174,7 +203,7 @@ export default function App() {
   const handleUpdateToken = (newToken) => {
     api.setToken(newToken);
     setApiToken(newToken);
-    refreshPrices();
+    refreshPrices(true);
   };
 
   const handleSyncUser = (newDossier) => {
@@ -187,7 +216,8 @@ export default function App() {
       // Storage quota or error
     }
     if (isNewProfile) {
-      window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+      beginPortfolioHold();
+      window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
       const newKey = portfolioKey + 1;
       window.history.pushState({ warEraTab: 'portfolio', dossier: newDossier, focusCompanyId: null, portfolioKey: newKey }, '');
       setDossier(newDossier);
@@ -212,7 +242,7 @@ export default function App() {
     const refreshDossier = async () => {
       // One refresh costs many calls and can take longer than the interval, so
       // never overlap two of them. Skip the tick while a country scan runs.
-      if (inFlight || isRankScanning()) return;
+      if (inFlight || isRankScanning() || hasActiveUserLoad()) return;
       inFlight = true;
       try {
         const freshDossier = await api.resolveUserFull(targetUserId);
@@ -238,6 +268,7 @@ export default function App() {
   }, [dossier?.user?._id, dossier?.user?.username, activeTab]);
 
   const handleDisconnect = () => {
+    releasePortfolioHold();
     setDossier(null);
     setFocusCompanyId(null);
     try {
@@ -246,12 +277,14 @@ export default function App() {
   };
 
   const handleSwitchUser = async (input) => {
-    const freshDossier = await api.resolveUserFull(input);
-    if (!freshDossier?.user) {
-      throw new Error('Player not found.');
-    }
-    handleSyncUser(freshDossier);
-    setIsSyncModalOpen(false);
+    await trackLoading('Loading player…', async () => {
+      const freshDossier = await api.resolveUserFull(input);
+      if (!freshDossier?.user) {
+        throw new Error('Player not found.');
+      }
+      handleSyncUser(freshDossier);
+      setIsSyncModalOpen(false);
+    });
   };
 
   const user = dossier?.user;
@@ -260,7 +293,7 @@ export default function App() {
   // loaded player stays the same.
   const handleOpenCompany = (companyId) => {
     if (!companyId) return;
-    window.history.replaceState({ warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+    window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
     window.history.pushState({ warEraTab: 'portfolio', dossier, focusCompanyId: companyId, portfolioKey }, '');
     setFocusCompanyId(companyId);
     if (activeTab !== 'portfolio') setActiveTab('portfolio');
@@ -392,6 +425,7 @@ export default function App() {
               prices={effectivePrices}
               ppMoney={ppMoney}
               focusCompanyId={focusCompanyId}
+              onInitialLoadsReady={releasePortfolioHold}
               onFocusHandled={() => setFocusCompanyId(null)}
               onOpenPlayer={handleOpenPlayer}
               onOpenSyncModal={() => setIsSyncModalOpen(true)}
@@ -420,6 +454,28 @@ export default function App() {
         onSyncUser={handleSyncUser}
         currentUserData={user}
       />
+
+      {!profileLoad && loadingTasks.length > 0 ? (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] rounded-2xl border border-slate-200 bg-white shadow-2xl p-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center">
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-slate-500 font-bold text-sm">
+                  {(user?.username || '?').slice(0, 1).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-slate-900 truncate">{loadingTasks[loadingTasks.length - 1].label}</p>
+              <div className="mt-1 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-full w-1/2 rounded-full bg-amber-500 animate-pulse" />
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {profileLoad ? (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] rounded-2xl border border-slate-200 bg-white shadow-2xl p-3">
