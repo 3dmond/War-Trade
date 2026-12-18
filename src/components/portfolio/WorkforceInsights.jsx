@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTheme } from '../../context/ThemeContext';
 
 // Small helpers for the charts. Numbers stay short, so bars stay readable.
 function short(value, digits = 0) {
@@ -64,6 +65,7 @@ function Card({ title, hint, value, accent = 'from-amber-400 to-amber-600', chil
 
 // Vertical columns. A click keeps one column selected and shows its detail.
 function Columns({ items, tone = 'from-sky-400 to-indigo-500', unit = 'workers', onPick }) {
+  const { isDark } = useTheme();
   const [picked, setPicked] = useState(null);
   const max = Math.max(1, ...items.map((i) => i.count));
   const chosen = picked !== null ? items[picked] : null;
@@ -132,12 +134,13 @@ function Columns({ items, tone = 'from-sky-400 to-indigo-500', unit = 'workers',
             <path
               d={linePath}
               fill="none"
-              stroke="#0f172a"
-              strokeOpacity="0.55"
-              strokeWidth="1.75"
+              stroke={isDark ? '#f8fafc' : '#0f172a'}
+              strokeOpacity={isDark ? '0.88' : '0.55'}
+              strokeWidth={isDark ? '2' : '1.75'}
               strokeLinecap="round"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
+              style={isDark ? { filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85))' } : undefined}
             />
           </svg>
         )}
@@ -186,6 +189,7 @@ function NationTable({ items, onPick }) {
 
 // Sex split as a ring.
 function Ring({ male, female, onPick }) {
+  const { isDark } = useTheme();
   const total = male + female;
   const share = total > 0 ? male / total : 0;
   const radius = 34;
@@ -194,7 +198,7 @@ function Ring({ male, female, onPick }) {
     <div className="flex flex-col items-center gap-3">
       <div className="relative w-[112px] h-[112px] sm:w-[148px] sm:h-[148px] shrink-0 mx-auto">
         <svg viewBox="0 0 92 92" className="w-full h-full -rotate-90">
-          <circle cx="46" cy="46" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="12" />
+          <circle cx="46" cy="46" r={radius} fill="none" stroke={isDark ? '#1f2738' : '#f1f5f9'} strokeWidth="12" />
           <circle
             cx="46" cy="46" r={radius} fill="none" stroke="#38bdf8" strokeWidth="16"
             strokeDasharray={`${share * circumference} ${circumference}`}

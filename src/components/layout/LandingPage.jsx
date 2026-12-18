@@ -4,6 +4,8 @@ import { RECIPES } from '../../data/gameData';
 import { api, FALLBACK_PRICES } from '../../services/wareraApi';
 import { generateCandleData } from '../../data/marketMath';
 import ItemIcon from '../common/ItemIcon';
+import { useTheme } from '../../context/ThemeContext';
+import ThemeToggle from '../common/ThemeToggle';
 
 export default function LandingPage({ 
   prices = {}, 
@@ -15,7 +17,8 @@ export default function LandingPage({
   const [errorMsg, setErrorMsg] = useState('');
   const [activeCategory, setActiveCategory] = useState('Munitions');
   const [recentTrades, setRecentTrades] = useState([]);
-  const isDarkMode = false;
+  const { theme, toggle: toggleTheme } = useTheme();
+  const isDarkMode = theme === 'dark';
 
   // Name map to ensure only the real, clean full name is displayed across the board
   const itemNamesMap = useMemo(() => {
@@ -234,7 +237,7 @@ export default function LandingPage({
             War Trade
           </span>
         </div>
-
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
       </header>
 
       {/* Main Container: Full viewport height, NO borders separating sections */}

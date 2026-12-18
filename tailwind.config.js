@@ -8,6 +8,12 @@ export default {
   theme: {
     extend: {
       colors: {
+        cream: {
+          50: '#faf6ee',
+          100: '#f5efe6',
+          200: '#ebe3d5',
+          300: '#ddd2be',
+        },
         theme: {
           bg: '#090a0f',
           surface: '#11141c',

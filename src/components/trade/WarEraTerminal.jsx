@@ -37,6 +37,7 @@ import { RECIPES } from '../../data/gameData';
 import { generateCandleData, prependHistoricalCandles } from '../../data/marketMath';
 import { api } from '../../services/wareraApi';
 import { saveRoute } from '../../services/routeStore';
+import { useTheme } from '../../context/ThemeContext';
 import ChartDrawingsOverlay from './ChartDrawingsOverlay';
 import ItemIcon from '../common/ItemIcon';
 import ChartSettingsModal from './ChartSettingsModal';
@@ -59,7 +60,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
   const [timeframe, setTimeframe] = useState('1M'); // Default: 1 minute chart
   const [showTimeframeDropdown, setShowTimeframeDropdown] = useState(false);
   const timeframeDropdownRef = useRef(null);
-  const themeMode = 'light';
+  const { theme: themeMode } = useTheme();
 
   // Extensible chart section height (default 68vh, between 60-70 view height)
   const [chartHeightVh, setChartHeightVh] = useState(() => {
@@ -75,26 +76,52 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
   const dragStartHeightPxRef = useRef(0);
   const chartSectionWrapperRef = useRef(null);
 
-  // Chart appearance settings (MT / TradingView style, default: white bg)
-  const [chartSettings, setChartSettings] = useState(() => {
-    try {
-      const saved = localStorage.getItem('warera_chart_settings');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return {
-      bg: '#ffffff',
-      upColor: '#16a34a',
-      downColor: '#dc2626',
-      showGrid: true,
-      gridColor: '#f1f5f9',
-      showBidLine: true,
-      bidLineColor: '#16a34a',
-      bidLineStyle: 'dashed',
-      showAskLine: true,
-      askLineColor: '#dc2626',
-      askLineStyle: 'dashed',
-    };
+  const isDark = themeMode === 'dark';
+
+  const getChartDefaults = (dark) => (dark ? {
+    bg: '#131722',
+    upColor: '#26a69a',
+    downColor: '#ef5350',
+    showGrid: true,
+    gridColor: '#202430',
+    showBidLine: true,
+    bidLineColor: '#26a69a',
+    bidLineStyle: 'dashed',
+    showAskLine: true,
+    askLineColor: '#ef5350',
+    askLineStyle: 'dashed',
+  } : {
+    bg: '#ffffff',
+    upColor: '#16a34a',
+    downColor: '#dc2626',
+    showGrid: true,
+    gridColor: '#f1f5f9',
+    showBidLine: true,
+    bidLineColor: '#16a34a',
+    bidLineStyle: 'dashed',
+    showAskLine: true,
+    askLineColor: '#dc2626',
+    askLineStyle: 'dashed',
   });
+
+  const loadChartSettingsForTheme = (dark) => {
+    const defaults = getChartDefaults(dark);
+    try {
+      const key = dark ? 'warera_chart_settings_dark' : 'warera_chart_settings_light';
+      const saved = localStorage.getItem(key);
+      if (saved) return { ...defaults, ...JSON.parse(saved) };
+    } catch (e) {}
+    return defaults;
+  };
+
+  // Per-theme chart appearance settings (dark mode always defaults to dark bg unless user customizes it)
+  const [chartSettings, setChartSettings] = useState(() => loadChartSettingsForTheme(isDark));
+
+  // Sync chart settings when switching between dark and light mode
+  useEffect(() => {
+    setChartSettings(loadChartSettingsForTheme(isDark));
+  }, [isDark]);
+
   const [showChartSettings, setShowChartSettings] = useState(false);
   const tickerRoundsRef = useRef(0);
 
@@ -110,41 +137,19 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
     setChartSettings(prev => {
       const updated = { ...prev, ...partial };
       try {
-        localStorage.setItem('warera_chart_settings', JSON.stringify(updated));
+        const key = isDark ? 'warera_chart_settings_dark' : 'warera_chart_settings_light';
+        localStorage.setItem(key, JSON.stringify(updated));
       } catch (e) {}
       return updated;
     });
   };
 
   const handleResetChartSettings = () => {
-    const defaults = themeMode === 'dark' ? {
-      bg: '#131722',
-      upColor: '#26a69a',
-      downColor: '#ef5350',
-      showGrid: true,
-      gridColor: '#202430',
-      showBidLine: true,
-      bidLineColor: '#26a69a',
-      bidLineStyle: 'dashed',
-      showAskLine: true,
-      askLineColor: '#ef5350',
-      askLineStyle: 'dashed',
-    } : {
-      bg: '#ffffff',
-      upColor: '#16a34a',
-      downColor: '#dc2626',
-      showGrid: true,
-      gridColor: '#f1f5f9',
-      showBidLine: true,
-      bidLineColor: '#16a34a',
-      bidLineStyle: 'dashed',
-      showAskLine: true,
-      askLineColor: '#dc2626',
-      askLineStyle: 'dashed',
-    };
+    const defaults = getChartDefaults(isDark);
     setChartSettings(defaults);
     try {
-      localStorage.removeItem('warera_chart_settings');
+      const key = isDark ? 'warera_chart_settings_dark' : 'warera_chart_settings_light';
+      localStorage.removeItem(key);
     } catch (e) {}
   };
   
@@ -386,6 +391,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
   const candleSeriesRef = useRef(null);
   const lineSeriesRef = useRef(null);
   const volumeSeriesRef = useRef(null);
+  const volumeCrosshairLineRef = useRef(null);
   const bidPriceLineRef = useRef(null);
   const askPriceLineRef = useRef(null);
   const timeframeRef = useRef(timeframe);
@@ -533,7 +539,6 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
     setCollapsedSections(prev => ({ ...prev, [sectionName]: !prev[sectionName] }));
   };
 
-  const isDark = themeMode === 'dark';
   const themeColors = useMemo(() => {
     const base = isDark ? {
       bg: '#131722',
@@ -630,7 +635,7 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
         autoScale: true,
         scaleMargins: {
           top: 0.08,
-          bottom: 0.22,
+          bottom: 0.05,
         },
       },
       localization: {
@@ -702,10 +707,18 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
     chart.subscribeCrosshairMove((param) => {
       if (!param || !param.time) {
         setCrosshairData(null);
+        // remove volume crosshair line
+        const vs = volumeSeriesRef.current;
+        if (vs && volumeCrosshairLineRef.current) {
+          try { vs.removePriceLine(volumeCrosshairLineRef.current); } catch (e) {}
+          volumeCrosshairLineRef.current = null;
+        }
         return;
       }
       const history = activeHistoryRef.current;
       const candle = history?.candles?.find(c => c.time === param.time);
+      const volPoint = volumeSeriesRef.current ? param.seriesData.get(volumeSeriesRef.current) : null;
+      const volume = volPoint?.value ?? history?.volumes?.find(v => v.time === param.time)?.value ?? null;
       if (candle) {
         setCrosshairData({
           time: candle.time,
@@ -714,13 +727,37 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
           low: candle.low,
           close: candle.close,
           value: candle.close,
+          volume,
           isBullish: candle.close >= candle.open
         });
       } else {
         const activeSeries = candleSeriesRef.current || lineSeriesRef.current;
         if (!activeSeries) return;
         const data = param.seriesData.get(activeSeries);
-        if (data) setCrosshairData(data);
+        if (data) setCrosshairData({ ...data, volume });
+      }
+
+      // Draw a horizontal crosshair line in the volume pane for the hovered volume
+      const vs2 = volumeSeriesRef.current;
+      if (vs2 && volume != null) {
+        const color = isDark ? '#94a3b8' : '#64748b';
+        if (volumeCrosshairLineRef.current) {
+          try { volumeCrosshairLineRef.current.applyOptions({ price: volume }); } catch (e) {}
+        } else {
+          try {
+            volumeCrosshairLineRef.current = vs2.createPriceLine({
+              price: volume,
+              color,
+              lineWidth: 1,
+              lineStyle: LineStyle.Dashed,
+              axisLabelVisible: true,
+              title: '',
+            });
+          } catch (e) {}
+        }
+      } else if (vs2 && volumeCrosshairLineRef.current) {
+        try { vs2.removePriceLine(volumeCrosshairLineRef.current); } catch (e) {}
+        volumeCrosshairLineRef.current = null;
       }
     });
 
@@ -783,9 +820,16 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
       lineSeriesRef.current = null;
     }
     if (volumeSeriesRef.current) {
+      if (volumeCrosshairLineRef.current) {
+        try { volumeSeriesRef.current.removePriceLine(volumeCrosshairLineRef.current); } catch (e) {}
+        volumeCrosshairLineRef.current = null;
+      }
       try { chart.removeSeries(volumeSeriesRef.current); } catch (e) {}
       volumeSeriesRef.current = null;
     }
+    try {
+      if (chart.panes().length > 1) chart.removePane(1);
+    } catch (e) {}
     bidPriceLineRef.current = null;
     askPriceLineRef.current = null;
 
@@ -822,17 +866,21 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
       lineSeriesRef.current = lineSeries;
     }
 
-    // 2. Volume Histogram
+    // 2. Volume Histogram (separate pane so the crosshair shows its own cross)
     if (showVolume) {
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' },
-        priceScaleId: 'volume',
-      });
-      chart.priceScale('volume').applyOptions({
-        scaleMargins: { top: 0.78, bottom: 0 },
-      });
+      }, 1);
       volumeSeries.setData(initialData.volumes);
       volumeSeriesRef.current = volumeSeries;
+      const panes = chart.panes();
+      if (panes.length >= 2) {
+        panes[0].setStretchFactor(4);
+        panes[1].setStretchFactor(1);
+      }
+    } else {
+      const panes = chart.panes();
+      if (panes.length > 0) panes[0].setStretchFactor(1);
     }
 
     // Standard timeframe display: minutes, hours, days (never raw seconds)
@@ -1096,6 +1144,9 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
 
   // Active bar under crosshair pointer or latest candle
   const displayBar = crosshairData || latestCandle;
+  const barVolume = crosshairData?.volume
+    ?? activeHistoryRef.current?.volumes?.find(v => v.time === displayBar.time)?.value
+    ?? null;
   const barOpen = displayBar.open ?? displayBar.value ?? primarySpot;
   const barClose = displayBar.close ?? displayBar.value ?? primarySpot;
   const barHigh = displayBar.high ?? Math.max(barOpen, barClose);
@@ -1414,6 +1465,9 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
                   <span className={`font-bold ${isBarUp ? 'text-emerald-500' : 'text-rose-500'}`}>
                     {isBarUp ? '+' : ''}{barDiff.toFixed(pricePrecision)} ({isBarUp ? '+' : ''}{barDiffPct.toFixed(2)}%)
                   </span>
+                  {barVolume != null && (
+                    <span className="text-slate-500 text-[10px]">Vol: <strong className={isDark ? 'text-slate-300' : 'text-slate-700'}>{barVolume >= 1000 ? (barVolume / 1000).toFixed(2) + 'K' : barVolume.toLocaleString()}</strong></span>
+                  )}
                   <span className="text-slate-500 text-[10px] hidden sm:inline">(O: {barOpen.toFixed(pricePrecision)} H: {barHigh.toFixed(pricePrecision)} L: {barLow.toFixed(pricePrecision)})</span>
                 </div>
               ) : (
@@ -1425,6 +1479,9 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
                   <span className={`font-bold ${isBarUp ? 'text-emerald-500' : 'text-rose-500'}`}>
                     {isBarUp ? '+' : ''}{barDiff.toFixed(pricePrecision)} ({isBarUp ? '+' : ''}{barDiffPct.toFixed(2)}%)
                   </span>
+                  {barVolume != null && (
+                    <span className="text-slate-500 text-[10px]">Vol: <strong className={isDark ? 'text-slate-300' : 'text-slate-700'}>{barVolume >= 1000 ? (barVolume / 1000).toFixed(2) + 'K' : barVolume.toLocaleString()}</strong></span>
+                  )}
                 </div>
               )}
             </div>

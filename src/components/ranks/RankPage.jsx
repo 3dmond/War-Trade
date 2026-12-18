@@ -815,8 +815,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
         )}
 
         {rows.length > 0 && (
-          <div className="mt-1 bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
+          <div className="mt-1 bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs flex flex-col">
+            <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[260px]">
               {board.type === 'netWorth' && (
                 <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">

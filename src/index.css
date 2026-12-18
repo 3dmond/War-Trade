@@ -201,88 +201,592 @@ a[href*="tradingview.com"],
 }
 
 
-/* Keep the first two columns (rank/id and the main name) visible while scrolling wide tables. */
-/* First column: fixed width so the second sticky column starts at a known offset. */
-table thead tr th:first-child,
-table tbody tr td:first-child {
+/* Keep the first two columns (rank/id and the main name) visible while scrolling wide listing tables.
+   Scoped strictly to wide data tables (.companies-table, .ranks-table, .workers-table) so modal/detail
+   tables never get crushed to 5rem, and enabled only on >= 768px so small screens stay readable. */
+@media (min-width: 768px) {
+  /* First column: fixed width so the second sticky column starts at a known offset. */
+  table.companies-table thead tr th:first-child,
+  table.companies-table tbody tr td:first-child,
+  table.ranks-table thead tr th:first-child,
+  table.ranks-table tbody tr td:first-child,
+  table.workers-table thead tr th:first-child,
+  table.workers-table tbody tr td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 41;
+    width: 5rem;
+    min-width: 5rem;
+    max-width: 5rem;
+    background-color: #f8fafc;
+    opacity: 1;
+  }
+  table.companies-table tbody tr td:first-child,
+  table.ranks-table tbody tr td:first-child,
+  table.workers-table tbody tr td:first-child {
+    background-color: #ffffff;
+    z-index: 40;
+    opacity: 1;
+    background-clip: padding-box;
+  }
+  /* Second column: starts right after the first one, with a gap before scrolling columns. */
+  table.companies-table thead tr th:nth-child(2),
+  table.companies-table tbody tr td:nth-child(2),
+  table.ranks-table thead tr th:nth-child(2),
+  table.ranks-table tbody tr td:nth-child(2),
+  table.workers-table thead tr th:nth-child(2),
+  table.workers-table tbody tr td:nth-child(2) {
+    position: sticky;
+    left: 5rem;
+    z-index: 40;
+    background-color: #f8fafc;
+    opacity: 1;
+    padding-right: 1.25rem;
+    border-right: 2px solid #e2e8f0;
+  }
+  table.companies-table tbody tr td:nth-child(2),
+  table.ranks-table tbody tr td:nth-child(2),
+  table.workers-table tbody tr td:nth-child(2) {
+    background-color: #ffffff;
+    z-index: 39;
+    opacity: 1;
+    padding-right: 1.25rem;
+    border-right: 2px solid #e2e8f0;
+    background-clip: padding-box;
+  }
+  /* Keep hovered rows readable on the sticky columns. */
+  table.companies-table tbody tr:hover td:first-child,
+  table.companies-table tbody tr:hover td:nth-child(2),
+  table.ranks-table tbody tr:hover td:first-child,
+  table.ranks-table tbody tr:hover td:nth-child(2),
+  table.workers-table tbody tr:hover td:first-child,
+  table.workers-table tbody tr:hover td:nth-child(2) {
+    background-color: #f1f5f9;
+  }
+
+  /* Rank tables: the sticky cells take the row's own opaque background, so rank
+     move highlights show in the frozen columns too. */
+  table.ranks-table tbody tr td:first-child,
+  table.ranks-table tbody tr td:nth-child(2),
+  table.ranks-table tbody tr:hover td:first-child,
+  table.ranks-table tbody tr:hover td:nth-child(2) {
+    background-color: inherit;
+  }
+
+  /* Workers table: grey shade on the frozen columns so they stand out from the
+     white rows while the wide table scrolls sideways. */
+  table.workers-table thead tr th:first-child,
+  table.workers-table thead tr th:nth-child(2),
+  table.workers-table tbody tr td:first-child,
+  table.workers-table tbody tr td:nth-child(2) {
+    background-color: #eef2f6;
+  }
+  table.workers-table tbody tr:hover td:first-child,
+  table.workers-table tbody tr:hover td:nth-child(2) {
+    background-color: #e2e8f0;
+  }
+
+  /* Companies listing: a slim rank column and a capped name column keep the
+     frozen block small, so the next one or two columns still read in full. */
+  table.companies-table thead tr th:first-child,
+  table.companies-table tbody tr td:first-child {
+    width: 3.5rem;
+    min-width: 3.5rem;
+    max-width: 3.5rem;
+  }
+  table.companies-table thead tr th:nth-child(2),
+  table.companies-table tbody tr td:nth-child(2) {
+    left: 3.5rem;
+    width: 13.5rem;
+    min-width: 13.5rem;
+    max-width: 13.5rem;
+    overflow: hidden;
+  }
+}
+
+/* Ranks tables: sticky column headers stay pinned at the top while scrolling rows vertically */
+table.ranks-table thead th {
   position: sticky;
-  left: 0;
-  z-index: 41;
-  width: 5rem;
-  min-width: 5rem;
-  max-width: 5rem;
+  top: 0;
+  z-index: 45;
   background-color: #f8fafc;
-  opacity: 1;
+  border-bottom: 1px solid #e2e8f0;
 }
-table tbody tr td:first-child {
-  background-color: #ffffff;
-  z-index: 40;
-  opacity: 1;
-}
-/* Second column: starts right after the first one, with a gap before scrolling columns. */
-table thead tr th:nth-child(2),
-table tbody tr td:nth-child(2) {
-  position: sticky;
-  left: 5rem;
-  z-index: 40;
-  background-color: #f8fafc;
-  opacity: 1;
-  padding-right: 1.25rem;
-  border-right: 2px solid #e2e8f0;
-}
-table tbody tr td:nth-child(2) {
-  background-color: #ffffff;
-  z-index: 39;
-  opacity: 1;
-  padding-right: 1.25rem;
-  border-right: 2px solid #e2e8f0;
-}
-/* Keep hovered rows readable on the sticky columns. */
-table tbody tr:hover td:first-child,
-table tbody tr:hover td:nth-child(2) {
+table.ranks-table thead th.bg-slate-100 {
   background-color: #f1f5f9;
 }
-/* Row tone highlights must also cover the sticky cells so they stay opaque and consistent. */
-table tbody tr td:first-child,
-table tbody tr td:nth-child(2) {
-  background-clip: padding-box;
+@media (min-width: 768px) {
+  table.ranks-table thead th:first-child { z-index: 52; }
+  table.ranks-table thead th:nth-child(2) { z-index: 51; }
+}
+.dark table.ranks-table thead th {
+  background-color: #161c2a !important;
+  border-bottom-color: #252e42 !important;
+}
+.dark table.ranks-table thead th.bg-slate-100 {
+  background-color: #1f2738 !important;
 }
 
-/* Rank tables: the sticky cells take the row's own opaque background, so rank
-   move highlights show in the frozen columns too. */
-table.ranks-table tbody tr td:first-child,
-table.ranks-table tbody tr td:nth-child(2),
-table.ranks-table tbody tr:hover td:first-child,
-table.ranks-table tbody tr:hover td:nth-child(2) {
-  background-color: inherit;
+/* Compare table: never lock narrow column width on the metric name */
+table.compare-table thead tr th:first-child,
+table.compare-table tbody tr td:first-child {
+  width: auto;
+  min-width: 10rem;
+  max-width: none;
 }
 
-/* Workers table: grey shade on the frozen columns so they stand out from the
-   white rows while the wide table scrolls sideways. */
-table.workers-table thead tr th:first-child,
-table.workers-table thead tr th:nth-child(2),
-table.workers-table tbody tr td:first-child,
-table.workers-table tbody tr td:nth-child(2) {
-  background-color: #eef2f6;
-}
-table.workers-table tbody tr:hover td:first-child,
-table.workers-table tbody tr:hover td:nth-child(2) {
-  background-color: #e2e8f0;
+/* ========================================================
+   DARK MODE DESIGN SYSTEM (Dark mode only — light mode untouched)
+   Cohesive obsidian-navy surface hierarchy + jewel-toned semantic accents
+   ======================================================== */
+.dark body,
+.dark {
+  background-color: #090c12;
+  color: #f1f5f9;
+  color-scheme: dark;
 }
 
-/* Companies listing: a slim rank column and a capped name column keep the
-   frozen block small, so the next one or two columns still read in full. */
-table.companies-table thead tr th:first-child,
-table.companies-table tbody tr td:first-child {
-  width: 3.5rem;
-  min-width: 3.5rem;
-  max-width: 3.5rem;
+/* Native form elements in dark mode */
+.dark select,
+.dark input,
+.dark textarea {
+  color-scheme: dark;
 }
-table.companies-table thead tr th:nth-child(2),
-table.companies-table tbody tr td:nth-child(2) {
-  left: 3.5rem;
-  width: 13.5rem;
-  min-width: 13.5rem;
-  max-width: 13.5rem;
-  overflow: hidden;
+.dark select option {
+  background-color: #131824;
+  color: #f1f5f9;
+}
+
+/* Page / shell / surface backgrounds */
+.dark .bg-\[\#f8fafc\] { background-color: #090c12 !important; }
+.dark .bg-white { background-color: #131824 !important; }
+.dark .bg-white\/95 { background-color: rgba(19, 24, 36, 0.96) !important; }
+.dark .bg-white\/90 { background-color: rgba(19, 24, 36, 0.92) !important; }
+.dark .bg-white\/80 { background-color: rgba(19, 24, 36, 0.85) !important; }
+.dark .bg-white\/70 { background-color: rgba(19, 24, 36, 0.72) !important; }
+.dark .bg-white\/60 { background-color: rgba(19, 24, 36, 0.62) !important; }
+.dark .bg-white\/50 { background-color: rgba(19, 24, 36, 0.52) !important; }
+.dark .bg-white\/40 { background-color: rgba(19, 24, 36, 0.42) !important; }
+.dark .bg-white\/30 { background-color: rgba(19, 24, 36, 0.30) !important; }
+
+.dark .bg-slate-50 { background-color: #0e121b !important; }
+.dark .bg-slate-50\/90 { background-color: rgba(14, 18, 27, 0.92) !important; }
+.dark .bg-slate-50\/80 { background-color: rgba(14, 18, 27, 0.82) !important; }
+.dark .bg-slate-50\/60 { background-color: rgba(14, 18, 27, 0.65) !important; }
+.dark .bg-slate-50\/50 { background-color: rgba(14, 18, 27, 0.55) !important; }
+
+.dark .bg-slate-100 { background-color: #181e2c !important; }
+.dark .bg-slate-100\/90 { background-color: rgba(24, 30, 44, 0.92) !important; }
+.dark .bg-slate-100\/80 { background-color: rgba(24, 30, 44, 0.85) !important; }
+.dark .bg-slate-100\/75 { background-color: rgba(24, 30, 44, 0.75) !important; }
+.dark .bg-slate-100\/70 { background-color: rgba(24, 30, 44, 0.70) !important; }
+.dark .bg-slate-100\/60 { background-color: rgba(24, 30, 44, 0.60) !important; }
+
+.dark .bg-slate-200 { background-color: #1f2738 !important; }
+.dark .bg-slate-200\/90 { background-color: rgba(31, 39, 56, 0.92) !important; }
+.dark .bg-slate-200\/80 { background-color: rgba(31, 39, 56, 0.85) !important; }
+.dark .bg-slate-200\/60 { background-color: rgba(31, 39, 56, 0.65) !important; }
+
+.dark .bg-slate-300 { background-color: #273145 !important; }
+.dark .bg-slate-700 { background-color: #2c374e !important; }
+.dark .bg-slate-800 { background-color: #1f2738 !important; }
+.dark .bg-slate-900 { background-color: #242d40 !important; }
+
+/* Semantic jewel-toned light-tint backgrounds -> refined dark translucent tints */
+.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.11) !important; }
+.dark .bg-emerald-50\/80 { background-color: rgba(16, 185, 129, 0.10) !important; }
+.dark .bg-emerald-50\/70 { background-color: rgba(16, 185, 129, 0.09) !important; }
+.dark .bg-emerald-50\/60 { background-color: rgba(16, 185, 129, 0.08) !important; }
+.dark .bg-emerald-50\/40 { background-color: rgba(16, 185, 129, 0.06) !important; }
+.dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.18) !important; }
+.dark .bg-emerald-100\/90 { background-color: rgba(16, 185, 129, 0.16) !important; }
+.dark .bg-emerald-100\/85 { background-color: rgba(16, 185, 129, 0.16) !important; }
+.dark .bg-emerald-100\/80 { background-color: rgba(16, 185, 129, 0.15) !important; }
+.dark .bg-emerald-100\/60 { background-color: rgba(16, 185, 129, 0.13) !important; }
+
+.dark .bg-purple-50 { background-color: rgba(139, 92, 246, 0.12) !important; }
+.dark .bg-purple-50\/80 { background-color: rgba(139, 92, 246, 0.11) !important; }
+.dark .bg-purple-50\/70 { background-color: rgba(139, 92, 246, 0.10) !important; }
+.dark .bg-purple-50\/60 { background-color: rgba(139, 92, 246, 0.09) !important; }
+.dark .bg-purple-50\/40 { background-color: rgba(139, 92, 246, 0.07) !important; }
+.dark .bg-purple-100 { background-color: rgba(139, 92, 246, 0.20) !important; }
+.dark .bg-purple-100\/90 { background-color: rgba(139, 92, 246, 0.18) !important; }
+.dark .bg-purple-100\/85 { background-color: rgba(139, 92, 246, 0.17) !important; }
+.dark .bg-purple-100\/80 { background-color: rgba(139, 92, 246, 0.16) !important; }
+
+.dark .bg-blue-50 { background-color: rgba(59, 130, 246, 0.11) !important; }
+.dark .bg-blue-50\/80 { background-color: rgba(59, 130, 246, 0.10) !important; }
+.dark .bg-blue-50\/70 { background-color: rgba(59, 130, 246, 0.09) !important; }
+.dark .bg-blue-50\/60 { background-color: rgba(59, 130, 246, 0.08) !important; }
+.dark .bg-blue-100 { background-color: rgba(59, 130, 246, 0.18) !important; }
+.dark .bg-blue-100\/90 { background-color: rgba(59, 130, 246, 0.16) !important; }
+.dark .bg-blue-100\/85 { background-color: rgba(59, 130, 246, 0.16) !important; }
+
+.dark .bg-sky-50 { background-color: rgba(14, 165, 233, 0.11) !important; }
+.dark .bg-sky-100 { background-color: rgba(14, 165, 233, 0.18) !important; }
+
+.dark .bg-teal-50 { background-color: rgba(20, 184, 166, 0.11) !important; }
+.dark .bg-teal-100 { background-color: rgba(20, 184, 166, 0.18) !important; }
+
+.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.11) !important; }
+.dark .bg-amber-50\/80 { background-color: rgba(245, 158, 11, 0.10) !important; }
+.dark .bg-amber-50\/70 { background-color: rgba(245, 158, 11, 0.09) !important; }
+.dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.18) !important; }
+.dark .bg-amber-100\/90 { background-color: rgba(245, 158, 11, 0.17) !important; }
+
+.dark .bg-orange-50 { background-color: rgba(249, 115, 22, 0.11) !important; }
+.dark .bg-orange-100 { background-color: rgba(249, 115, 22, 0.18) !important; }
+.dark .bg-orange-100\/90 { background-color: rgba(249, 115, 22, 0.18) !important; }
+
+.dark .bg-rose-50 { background-color: rgba(244, 63, 94, 0.11) !important; }
+.dark .bg-rose-50\/80 { background-color: rgba(244, 63, 94, 0.10) !important; }
+.dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.18) !important; }
+
+.dark .bg-red-50 { background-color: rgba(239, 68, 68, 0.11) !important; }
+.dark .bg-red-100 { background-color: rgba(239, 68, 68, 0.18) !important; }
+
+.dark .bg-violet-50 { background-color: rgba(139, 92, 246, 0.11) !important; }
+.dark .bg-violet-100 { background-color: rgba(139, 92, 246, 0.18) !important; }
+
+.dark .bg-indigo-50 { background-color: rgba(99, 102, 241, 0.11) !important; }
+.dark .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.18) !important; }
+
+.dark .bg-pink-50 { background-color: rgba(236, 72, 153, 0.11) !important; }
+.dark .bg-pink-100 { background-color: rgba(236, 72, 153, 0.18) !important; }
+
+/* Gradient stop overrides — eliminates glaring white/silver diagonal gradients in dark mode */
+.dark .from-white { --tw-gradient-from: #131824 var(--tw-gradient-from-position) !important; --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important; }
+.dark .via-white { --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important; --tw-gradient-stops: var(--tw-gradient-from), #131824 var(--tw-gradient-via-position), var(--tw-gradient-to) !important; }
+.dark .to-white { --tw-gradient-to: #131824 var(--tw-gradient-to-position) !important; }
+
+.dark .from-slate-100, .dark .from-slate-100\/90, .dark .from-slate-100\/40 {
+  --tw-gradient-from: rgba(30, 38, 56, 0.85) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-slate-50, .dark .via-slate-50\/50, .dark .via-slate-50\/20 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(19, 24, 36, 0.5) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-purple-100, .dark .from-purple-100\/90, .dark .from-purple-100\/80, .dark .from-purple-100\/70 {
+  --tw-gradient-from: rgba(124, 58, 237, 0.20) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .from-purple-50\/40 {
+  --tw-gradient-from: rgba(124, 58, 237, 0.12) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-purple-50\/40, .dark .via-purple-50\/35, .dark .via-purple-50\/30, .dark .via-fuchsia-50\/20 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(124, 58, 237, 0.08) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-amber-100\/60, .dark .from-amber-100\/70, .dark .from-amber-100\/80 {
+  --tw-gradient-from: rgba(217, 119, 6, 0.19) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-amber-50\/30, .dark .via-amber-50\/40 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(217, 119, 6, 0.07) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-emerald-100\/90, .dark .from-emerald-100\/80, .dark .from-emerald-100\/60 {
+  --tw-gradient-from: rgba(5, 150, 105, 0.19) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .from-emerald-50\/40 {
+  --tw-gradient-from: rgba(5, 150, 105, 0.11) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-emerald-50\/40, .dark .via-emerald-50\/30, .dark .via-teal-50\/20 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(16, 185, 129, 0.07) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-teal-100\/60, .dark .from-teal-100\/70 {
+  --tw-gradient-from: rgba(13, 148, 136, 0.19) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+.dark .from-sky-100\/60, .dark .from-sky-100\/70 {
+  --tw-gradient-from: rgba(2, 132, 199, 0.19) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-sky-50\/30, .dark .via-sky-50\/20 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(14, 165, 233, 0.07) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-blue-100\/90, .dark .from-blue-100\/80, .dark .from-blue-100\/60 {
+  --tw-gradient-from: rgba(37, 99, 235, 0.20) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .from-blue-50\/40 {
+  --tw-gradient-from: rgba(37, 99, 235, 0.11) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-blue-50\/40, .dark .via-blue-50\/30 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(59, 130, 246, 0.07) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-rose-100\/60, .dark .from-rose-100\/70 {
+  --tw-gradient-from: rgba(225, 29, 72, 0.18) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-rose-50\/30 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(244, 63, 94, 0.07) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-orange-100\/70, .dark .from-orange-100\/60 {
+  --tw-gradient-from: rgba(234, 88, 12, 0.19) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-orange-50\/30 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(249, 115, 22, 0.07) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.dark .from-violet-100\/70, .dark .from-violet-100\/60 {
+  --tw-gradient-from: rgba(124, 58, 237, 0.19) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(19, 24, 36, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.dark .via-violet-50\/30 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(139, 92, 246, 0.07) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+/* Text colors — crisp neutral hierarchy */
+.dark .text-slate-950 { color: #f8fafc !important; }
+.dark .text-slate-900 { color: #f1f5f9 !important; }
+.dark .text-slate-800 { color: #e2e8f0 !important; }
+.dark .text-slate-700 { color: #cbd5e1 !important; }
+.dark .text-slate-600 { color: #94a3b8 !important; }
+.dark .text-slate-500 { color: #7c8aa0 !important; }
+.dark .text-slate-400 { color: #64748b !important; }
+.dark .text-slate-300 { color: #475569 !important; }
+.dark .text-black { color: #f1f5f9 !important; }
+.dark .text-white { color: #f8fafc !important; }
+
+/* Semantic accent text — boosted luminance for high contrast on dark surfaces */
+.dark .text-purple-950 { color: #ede9fe !important; }
+.dark .text-purple-900 { color: #ddd6fe !important; }
+.dark .text-purple-900\/60 { color: rgba(221, 214, 254, 0.80) !important; }
+.dark .text-purple-800 { color: #c4b5fd !important; }
+.dark .text-purple-700 { color: #a78bfa !important; }
+.dark .text-purple-700\/70 { color: rgba(196, 181, 253, 0.82) !important; }
+
+.dark .text-emerald-950, .dark .text-emerald-900 { color: #a7f3d0 !important; }
+.dark .text-emerald-800 { color: #6ee7b7 !important; }
+.dark .text-emerald-700 { color: #34d399 !important; }
+.dark .text-emerald-600 { color: #34d399 !important; }
+
+.dark .text-blue-950, .dark .text-blue-900 { color: #bfdbfe !important; }
+.dark .text-blue-800 { color: #93c5fd !important; }
+.dark .text-blue-700 { color: #60a5fa !important; }
+.dark .text-blue-600 { color: #60a5fa !important; }
+
+.dark .text-sky-800, .dark .text-sky-700 { color: #7dd3fc !important; }
+
+.dark .text-amber-950, .dark .text-amber-900 { color: #fde68a !important; }
+.dark .text-amber-800 { color: #fcd34d !important; }
+.dark .text-amber-700 { color: #fbbf24 !important; }
+.dark .text-amber-600 { color: #fbbf24 !important; }
+
+.dark .text-orange-950, .dark .text-orange-900 { color: #fed7aa !important; }
+.dark .text-orange-800 { color: #fdba74 !important; }
+.dark .text-orange-700 { color: #fb923c !important; }
+
+.dark .text-rose-900, .dark .text-rose-800 { color: #fecdd3 !important; }
+.dark .text-rose-700, .dark .text-rose-600 { color: #fb7185 !important; }
+
+.dark .text-red-700, .dark .text-red-600 { color: #f87171 !important; }
+.dark .text-pink-600 { color: #f472b6 !important; }
+.dark .text-teal-800, .dark .text-teal-700 { color: #5eead4 !important; }
+.dark .text-violet-800, .dark .text-violet-700 { color: #c4b5fd !important; }
+
+/* Borders */
+.dark .border-slate-100 { border-color: #1c2231 !important; }
+.dark .border-slate-200 { border-color: #252e42 !important; }
+.dark .border-slate-200\/90 { border-color: rgba(37, 46, 66, 0.90) !important; }
+.dark .border-slate-200\/80 { border-color: rgba(37, 46, 66, 0.80) !important; }
+.dark .border-slate-200\/70 { border-color: rgba(37, 46, 66, 0.70) !important; }
+.dark .border-slate-200\/60 { border-color: rgba(37, 46, 66, 0.60) !important; }
+.dark .border-slate-300 { border-color: #313c54 !important; }
+.dark .border-slate-300\/80 { border-color: rgba(49, 60, 84, 0.80) !important; }
+.dark .border-slate-400 { border-color: #3d4a66 !important; }
+.dark .border-slate-500 { border-color: #4a5978 !important; }
+.dark .border-white { border-color: #252e42 !important; }
+
+.dark .border-purple-100, .dark .border-purple-100\/80 { border-color: rgba(167, 139, 250, 0.22) !important; }
+.dark .border-purple-200, .dark .border-purple-200\/90, .dark .border-purple-200\/80 { border-color: rgba(167, 139, 250, 0.28) !important; }
+.dark .border-purple-300, .dark .border-purple-300\/90, .dark .border-purple-300\/80 { border-color: rgba(167, 139, 250, 0.36) !important; }
+
+.dark .border-emerald-200, .dark .border-emerald-200\/90, .dark .border-emerald-200\/80 { border-color: rgba(52, 211, 153, 0.26) !important; }
+.dark .border-emerald-300, .dark .border-emerald-300\/90, .dark .border-emerald-300\/80 { border-color: rgba(52, 211, 153, 0.34) !important; }
+
+.dark .border-blue-200, .dark .border-blue-200\/90, .dark .border-blue-200\/80 { border-color: rgba(96, 165, 250, 0.26) !important; }
+.dark .border-blue-300, .dark .border-blue-300\/90, .dark .border-blue-300\/80 { border-color: rgba(96, 165, 250, 0.34) !important; }
+
+.dark .border-sky-200, .dark .border-sky-200\/80 { border-color: rgba(56, 189, 248, 0.26) !important; }
+.dark .border-teal-200, .dark .border-teal-200\/80 { border-color: rgba(45, 212, 191, 0.26) !important; }
+.dark .border-amber-200, .dark .border-amber-200\/80 { border-color: rgba(251, 191, 36, 0.26) !important; }
+.dark .border-amber-300 { border-color: rgba(251, 191, 36, 0.38) !important; }
+.dark .border-orange-200, .dark .border-orange-200\/80 { border-color: rgba(251, 146, 60, 0.26) !important; }
+.dark .border-orange-300 { border-color: rgba(251, 146, 60, 0.38) !important; }
+.dark .border-rose-200, .dark .border-rose-200\/80 { border-color: rgba(251, 113, 133, 0.26) !important; }
+.dark .border-violet-200, .dark .border-violet-200\/80 { border-color: rgba(167, 139, 250, 0.26) !important; }
+
+/* Hover backgrounds */
+.dark .hover\:bg-slate-50:hover { background-color: #161c2a !important; }
+.dark .hover\:bg-slate-50\/70:hover { background-color: #192132 !important; }
+.dark .hover\:bg-slate-50\/80:hover { background-color: #192132 !important; }
+.dark .hover\:bg-slate-100:hover { background-color: #1d2536 !important; }
+.dark .hover\:bg-slate-100\/80:hover { background-color: rgba(29, 37, 54, 0.85) !important; }
+.dark .hover\:bg-slate-200:hover { background-color: #242e42 !important; }
+.dark .hover\:bg-slate-200\/60:hover { background-color: rgba(36, 46, 66, 0.70) !important; }
+.dark .hover\:bg-slate-200\/80:hover { background-color: rgba(36, 46, 66, 0.85) !important; }
+.dark .hover\:bg-white:hover { background-color: #1d2536 !important; }
+.dark .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, 0.14) !important; }
+.dark .hover\:bg-sky-50:hover { background-color: rgba(14, 165, 233, 0.14) !important; }
+.dark .hover\:bg-pink-50:hover { background-color: rgba(236, 72, 153, 0.14) !important; }
+.dark .hover\:bg-purple-50\/60:hover { background-color: rgba(139, 92, 246, 0.14) !important; }
+.dark .hover\:bg-emerald-50:hover { background-color: rgba(16, 185, 129, 0.14) !important; }
+.dark .hover\:bg-emerald-100\/85:hover { background-color: rgba(16, 185, 129, 0.18) !important; }
+.dark .hover\:bg-blue-50:hover { background-color: rgba(59, 130, 246, 0.14) !important; }
+.dark .hover\:bg-blue-100\/85:hover { background-color: rgba(59, 130, 246, 0.18) !important; }
+.dark .hover\:bg-purple-100\/85:hover { background-color: rgba(139, 92, 246, 0.18) !important; }
+.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.14) !important; }
+.dark .hover\:bg-orange-50:hover { background-color: rgba(249, 115, 22, 0.14) !important; }
+.dark .hover\:bg-teal-50:hover { background-color: rgba(20, 184, 166, 0.14) !important; }
+.dark .hover\:bg-violet-50:hover { background-color: rgba(139, 92, 246, 0.14) !important; }
+.dark .hover\:text-slate-900:hover { color: #f8fafc !important; }
+.dark .group:hover .group-hover\:text-purple-950 { color: #ede9fe !important; }
+.dark .group:hover .group-hover\:text-amber-800 { color: #fcd34d !important; }
+.dark .group:hover .group-hover\:text-amber-700 { color: #fbbf24 !important; }
+.dark .group:hover .group-hover\:text-blue-700 { color: #93c5fd !important; }
+.dark .group:hover .group-hover\:text-slate-900 { color: #f8fafc !important; }
+
+/* Divide colors */
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1c2231 !important; }
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #252e42 !important; }
+
+/* Ring */
+.dark .ring-slate-200 { --tw-ring-color: #252e42 !important; }
+.dark .ring-white { --tw-ring-color: #252e42 !important; }
+
+/* Scrollbars */
+.dark ::-webkit-scrollbar-track { background: #0e121b !important; }
+.dark ::-webkit-scrollbar-thumb { background: #273145 !important; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #3b4964 !important; }
+
+/* Sticky table cells (dark mode — scoped strictly to wide listing tables) */
+.dark table.companies-table thead tr th:first-child,
+.dark table.companies-table thead tr th:nth-child(2),
+.dark table.ranks-table thead tr th:first-child,
+.dark table.ranks-table thead tr th:nth-child(2),
+.dark table.workers-table thead tr th:first-child,
+.dark table.workers-table thead tr th:nth-child(2) {
+  background-color: #161c2a !important;
+  border-right-color: #252e42 !important;
+}
+.dark table.companies-table tbody tr td:first-child,
+.dark table.companies-table tbody tr td:nth-child(2),
+.dark table.ranks-table tbody tr td:first-child,
+.dark table.ranks-table tbody tr td:nth-child(2),
+.dark table.workers-table tbody tr td:first-child,
+.dark table.workers-table tbody tr td:nth-child(2) {
+  background-color: #101520 !important;
+  border-right-color: #252e42 !important;
+}
+.dark table.companies-table tbody tr:hover td:first-child,
+.dark table.companies-table tbody tr:hover td:nth-child(2),
+.dark table.ranks-table tbody tr:hover td:first-child,
+.dark table.ranks-table tbody tr:hover td:nth-child(2),
+.dark table.workers-table tbody tr:hover td:first-child,
+.dark table.workers-table tbody tr:hover td:nth-child(2) {
+  background-color: #1b2233 !important;
+}
+
+/* Rank tables: let sticky cells seamlessly match the row's own opaque dark background */
+.dark table.ranks-table tbody tr td:first-child,
+.dark table.ranks-table tbody tr td:nth-child(2),
+.dark table.ranks-table tbody tr:hover td:first-child,
+.dark table.ranks-table tbody tr:hover td:nth-child(2) {
+  background-color: inherit !important;
+}
+.dark table.ranks-table tbody tr {
+  background-color: #131824;
+}
+.dark table.ranks-table tbody tr:hover {
+  background-color: #1a2132;
+}
+.dark table.ranks-table tbody tr.bg-emerald-50 {
+  background-color: #102420 !important;
+}
+.dark table.ranks-table tbody tr.bg-emerald-50:hover {
+  background-color: #142f2a !important;
+}
+.dark table.ranks-table tbody tr.bg-rose-50 {
+  background-color: #26141b !important;
+}
+.dark table.ranks-table tbody tr.bg-rose-50:hover {
+  background-color: #311922 !important;
+}
+
+/* Compare table: allow each row's semantic tint to span the ENTIRE row seamlessly */
+.dark table.compare-table thead tr th:first-child,
+.dark table.compare-table thead tr th:nth-child(2) {
+  background-color: #161c2a !important;
+  border-right-color: #252e42 !important;
+}
+.dark table.compare-table tbody tr td:first-child,
+.dark table.compare-table tbody tr td:nth-child(2),
+.dark table.compare-table tbody tr:hover td:first-child,
+.dark table.compare-table tbody tr:hover td:nth-child(2) {
+  background-color: inherit !important;
+  border-right-color: rgba(37, 46, 66, 0.65) !important;
+}
+
+/* Workers table frozen columns */
+.dark table.workers-table thead tr th:first-child,
+.dark table.workers-table thead tr th:nth-child(2),
+.dark table.workers-table tbody tr td:first-child,
+.dark table.workers-table tbody tr td:nth-child(2) {
+  background-color: #181e2c !important;
+}
+.dark table.workers-table tbody tr:hover td:first-child,
+.dark table.workers-table tbody tr:hover td:nth-child(2) {
+  background-color: #212a3d !important;
+}
+
+/* Companies table row hover keeps commodity family tint */
+.dark table.companies-table tbody tr.bg-emerald-50\/80 {
+  background-color: #101f1f !important;
+}
+.dark table.companies-table tbody tr.bg-emerald-50\/80:hover {
+  background-color: #142928 !important;
+}
+.dark table.companies-table tbody tr.bg-blue-50\/80 {
+  background-color: #111c2e !important;
+}
+.dark table.companies-table tbody tr.bg-blue-50\/80:hover {
+  background-color: #16253d !important;
+}
+.dark table.companies-table tbody tr.bg-purple-50\/80 {
+  background-color: #1b152b !important;
+}
+.dark table.companies-table tbody tr.bg-purple-50\/80:hover {
+  background-color: #241c3a !important;
+}
+.dark table.companies-table tbody tr.bg-slate-100\/75 {
+  background-color: #141926 !important;
+}
+.dark table.companies-table tbody tr.bg-slate-100\/75:hover {
+  background-color: #1b2233 !important;
 }

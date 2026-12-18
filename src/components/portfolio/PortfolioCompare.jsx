@@ -3,6 +3,7 @@ import { Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { getCountryFlag, resolveCountry } from '../../data/wareraCountries';
 import { loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
 import { trackLoading } from '../../services/loadingStore';
+import { useTheme } from '../../context/ThemeContext';
 
 function num(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -181,6 +182,14 @@ const SECTION_STYLES = {
   Portfolio: { row: '#e5e7eb', head: 'text-slate-800', best: '#9ca3af' }
 };
 
+const SECTION_STYLES_DARK = {
+  Profile: { row: '#121f35', head: 'text-blue-300', best: '#1e3a66' },
+  War: { row: '#29151e', head: 'text-rose-300', best: '#4c2032' },
+  Skills: { row: '#112520', head: 'text-emerald-300', best: '#1a4236' },
+  'Wealth (BTC)': { row: '#261e11', head: 'text-amber-300', best: '#483619' },
+  Portfolio: { row: '#181f2e', head: 'text-slate-300', best: '#293652' }
+};
+
 const ROWS = [
   { section: 'Profile' },
   { label: 'Level', get: (s) => s.user?.leveling?.level, best: true },
@@ -230,6 +239,8 @@ const ROWS = [
 ];
 
 export default function PortfolioCompare({ currentUser, currentDossier, ppMoney = {} }) {
+  const { isDark } = useTheme();
+  const sectionStyles = isDark ? SECTION_STYLES_DARK : SECTION_STYLES;
   const [selfDossier, setSelfDossier] = useState(currentDossier || (currentUser ? { user: currentUser } : null));
   useEffect(() => {
     setSelfDossier(currentDossier || (currentUser ? { user: currentUser } : null));
@@ -334,7 +345,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
         <p className="text-xs text-slate-500">Connect a player, then search up to four more players to compare.</p>
       ) : (
         <div className="border border-slate-200 rounded-xl overflow-hidden bg-white overflow-x-auto">
-          <table className="w-full text-xs min-w-[560px]">
+          <table className="compare-table w-full text-xs min-w-[560px]">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
               <tr>
                 <th className="text-left px-3 py-2">Metric</th>
@@ -351,19 +362,19 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                 return ROWS.map((row, rowIndex) => {
                   if (row.section) {
                     currentSection = row.section;
-                    const style = SECTION_STYLES[currentSection] || {};
+                    const style = sectionStyles[currentSection] || {};
                     return (
                       <tr key={`section-${row.section}`} style={{ backgroundColor: style.row }}>
-                        <td colSpan={columns + 1} className={`px-3 py-1 text-[10px] font-black uppercase tracking-wider ${style.head || 'text-slate-500'}`} style={{ backgroundColor: style.row }}>
+                        <td colSpan={columns + 1} className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider ${style.head || 'text-slate-500'}`} style={{ backgroundColor: style.row }}>
                           {row.section}
                         </td>
                       </tr>
                     );
                   }
-                  const style = SECTION_STYLES[currentSection] || {};
+                  const style = sectionStyles[currentSection] || {};
                   return (
-                    <tr key={`row-${rowIndex}`} style={{ backgroundColor: style.row }}>
-                      <td className="px-3 py-1.5 text-slate-600 font-semibold" style={{ backgroundColor: style.row }}>{row.label}</td>
+                    <tr key={`row-${rowIndex}`} className="border-t border-slate-200/40" style={{ backgroundColor: style.row }}>
+                      <td className={`px-3 py-1.5 font-semibold ${isDark ? 'text-slate-200' : 'text-slate-600'}`} style={{ backgroundColor: style.row }}>{row.label}</td>
                       {summaries.map((summary, index) => {
                         const value = summary ? (row.text ? row.text(summary) : row.get(summary)) : null;
                         const isBest = Boolean(bestByRow[rowIndex]?.[index]);
@@ -373,7 +384,11 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                         return (
                           <td
                             key={index}
-                            className={`px-3 py-1.5 text-right font-mono ${isBest ? 'font-black text-slate-950' : 'text-slate-800'}`}
+                            className={`px-3 py-1.5 text-right font-mono ${
+                              isBest
+                                ? (isDark ? 'font-black text-white' : 'font-black text-slate-950')
+                                : (isDark ? 'text-slate-200' : 'text-slate-800')
+                            }`}
                             style={{ backgroundColor: isBest ? style.best : style.row }}
                           >
                             {text}

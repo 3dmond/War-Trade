@@ -579,10 +579,13 @@ export default function CompanyPortfolio({
     // Drop any company loaded from another player, so the portfolio listing
     // shows only the loaded player's own companies.
     setCompanies((prev) => prev.filter((c) => !c._external));
+    setViewMode('listing');
+    setSection('companies');
     if (window.history.state?.warEraView === 'details') {
-      window.history.back();
-    } else {
-      setViewMode('listing');
+      window.history.replaceState(
+        { ...(window.history.state || {}), warEraView: 'listing', section: 'companies', companyId: null },
+        ''
+      );
     }
   };
 

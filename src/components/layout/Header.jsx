@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, Trophy } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import ThemeToggle from '../common/ThemeToggle';
 
 export default function Header({
   userData,
@@ -12,6 +14,7 @@ export default function Header({
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isMobileProfileOpen, setIsMobileProfileOpen] = useState(false);
   const [isDesktopProfileOpen, setIsDesktopProfileOpen] = useState(false);
+  const { theme, toggle: toggleTheme } = useTheme();
   const [switchQuery, setSwitchQuery] = useState('');
   const [isSwitching, setIsSwitching] = useState(false);
   const [switchError, setSwitchError] = useState('');
@@ -153,7 +156,9 @@ export default function Header({
           </div>
 
           {/* FAR RIGHT: Mobile Profile Icon Menu Button */}
-          <div className="flex md:hidden items-center" ref={profileRef}>
+          <div className="flex md:hidden items-center gap-1">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <div ref={profileRef}>
             <button
               onClick={() => {
                 setIsMobileProfileOpen(!isMobileProfileOpen);
@@ -255,6 +260,7 @@ export default function Header({
               </div>
             )}
           </div>
+          </div>
 
           {/* ======================================================== */}
           {/* DESKTOP VIEW (>= md) LAYOUT                              */}
@@ -310,6 +316,7 @@ export default function Header({
 
           {/* Desktop Right Status & Profile Controls */}
           <div className="hidden md:flex items-center space-x-2">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
             {userData?.username ? (
               <div className="relative" ref={desktopProfileRef}>
                 <button

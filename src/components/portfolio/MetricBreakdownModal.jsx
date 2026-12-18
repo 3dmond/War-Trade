@@ -90,7 +90,7 @@ const METRIC_TABS = [
   { id: 'salaries', label: 'Base Salaries' },
   { id: 'profit', label: 'Base Profit' },
   { id: 'production', label: 'Base Production' },
-  { id: 'pp', label: 'Enterprise PP' },
+  { id: 'pp', label: 'Enterprise Production' },
   { id: 'staff', label: 'Staff Deployment' },
 ];
 
@@ -363,7 +363,7 @@ export default function MetricBreakdownModal({
     return [
       {
         id: 'facilities',
-        label: 'Industrial Facilities',
+        label: 'Companies',
         description: `${companies.length} active factories & extraction plants`,
         value: liveFacilitiesVal,
         change1h: facilitiesDelta1h,
@@ -372,7 +372,7 @@ export default function MetricBreakdownModal({
       },
       {
         id: 'items',
-        label: 'Commodity Inventory',
+        label: 'Items',
         description: 'Warehouse raw materials & manufactured commodities',
         value: liveItemsVal,
         change1h: itemsDelta1h,
@@ -381,7 +381,7 @@ export default function MetricBreakdownModal({
       },
       {
         id: 'money',
-        label: 'Liquid Treasury',
+        label: 'Cash',
         description: 'Available cash balance in game BTC',
         value: liquidMoneyVal,
         change1h: moneyDelta1h,
@@ -390,7 +390,7 @@ export default function MetricBreakdownModal({
       },
       {
         id: 'equipment',
-        label: 'Military Equipment',
+        label: 'Equipment',
         description: 'Helmets, armor, shields & defense gear',
         value: equipmentVal,
         change1h: equipmentDelta1h,
@@ -399,7 +399,7 @@ export default function MetricBreakdownModal({
       },
       {
         id: 'weapons',
-        label: 'Armory & Weapons',
+        label: 'Weapons',
         description: 'Equipped & stored military weaponry',
         value: weaponsVal,
         change1h: weaponsDelta1h,
@@ -685,43 +685,44 @@ export default function MetricBreakdownModal({
       <div className="relative w-full max-w-5xl max-h-[92vh] bg-white border border-slate-300 shadow-2xl flex flex-col z-10 overflow-hidden text-slate-900">
         
         {/* Header - White, Simple, Straight to the Point */}
-        <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <h2 className="text-base sm:text-lg font-black tracking-tight text-slate-900">
-              {modalTitle}
-            </h2>
-            <p className="text-[11px] text-slate-500 font-mono">
-              Live mathematical breakdown
-            </p>
-          </div>
-
+        <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-end">
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-1.5 text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
             title="Close breakdown (Esc)"
           >
-            <X className="w-5 h-5" />
+            <X className="w-6 h-6" strokeWidth={2.5} />
           </button>
         </div>
 
         {/* Modal Metric Tabs Selector - Simple White & Slate */}
-        <div className="bg-slate-50 px-4 py-2 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto scrollbar-none text-xs font-mono">
-          {METRIC_TABS.map(tab => {
-            const isActive = tab.id === activeMetric;
-            return (
-              <button
+        <div className="bg-slate-50 px-4 py-3 border-b border-slate-200">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-mono">
+            {METRIC_TABS.map(tab => {
+              const isActive = tab.id === activeMetric;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => onChangeMetric(tab.id)}
+                  className={`px-4 py-2 whitespace-nowrap transition-colors cursor-pointer border rounded ${
+                    isActive 
+                      ? 'bg-slate-900 text-white font-bold border-slate-900' 
+                      : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-center gap-1.5 mt-2">
+            {METRIC_TABS.map(tab => (
+              <span
                 key={tab.id}
-                onClick={() => onChangeMetric(tab.id)}
-                className={`px-3 py-1.5 whitespace-nowrap transition-colors cursor-pointer border ${
-                  isActive 
-                    ? 'bg-slate-900 text-white font-bold border-slate-900' 
-                    : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+                className={`w-1.5 h-1.5 rounded-full ${tab.id === activeMetric ? 'bg-slate-900' : 'bg-slate-300'}`}
+              />
+            ))}
+          </div>
         </div>
 
         {/* Modal Body / Scrollable Content Area */}
@@ -736,69 +737,50 @@ export default function MetricBreakdownModal({
                   <div className="text-[11px] font-mono font-bold uppercase text-slate-500">
                     Total Portfolio Valuation
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black font-mono text-slate-900">
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-500">
                     {liveTotalNetWorth.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                     <span className="text-xs font-normal text-slate-500 ml-1.5">BTC</span>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-[10px] font-mono uppercase text-slate-400">Past 1-Hour Change</div>
-                  <div className={`text-base font-black font-mono ${hourlyStats.netWorthCoins > 0 ? 'text-emerald-500' : hourlyStats.netWorthCoins < 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                    {hourlyStats.netWorthCoins > 0 ? '+' : ''}{hourlyStats.netWorthCoins.toFixed(1)} ({hourlyStats.netWorthPct > 0 ? '+' : ''}{hourlyStats.netWorthPct.toFixed(2)}%)
-                  </div>
-                </div>
+
               </div>
 
-              {/* Construction Capital Drivers */}
-              <div className="bg-slate-50 p-4 border border-slate-200">
-                <div className="text-xs font-bold font-mono text-slate-800 uppercase tracking-wide mb-3">
-                  Construction Capital Drivers:
+              {/* Construction */}
+              <div className="bg-white border border-slate-200 overflow-hidden">
+                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+                  <span className="text-xs font-bold font-mono text-slate-700 uppercase">Construction</span>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Steel */}
-                  <div className="bg-white p-3.5 border border-slate-200 space-y-2 text-xs">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                      <span className="font-semibold text-slate-700">Steel (Engine & Storage Upgrades):</span>
-                      <span className="font-mono font-bold text-slate-900">{constructionMetrics.totalSteelInvested.toLocaleString()} units</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                      <span className="text-slate-600">Current Steel Price:</span>
-                      <span className="font-mono font-semibold text-slate-900">{constructionMetrics.steelPrice.toFixed(3)} BTC</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                      <span className="text-slate-600">Hourly Change in Price:</span>
-                      <span className={`font-mono font-bold ${constructionMetrics.steel1hPct > 0 ? 'text-emerald-600' : constructionMetrics.steel1hPct < 0 ? 'text-rose-600' : 'text-slate-600'}`}>
-                        {constructionMetrics.steel1hPct > 0 ? '+' : ''}{constructionMetrics.steel1hPct.toFixed(2)}%
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between pt-0.5">
-                      <span className="font-semibold text-slate-700">Invested:</span>
-                      <span className="font-mono font-black text-slate-900">{constructionMetrics.totalSteelValue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC</span>
-                    </div>
-                  </div>
-
-                  {/* Concrete */}
-                  <div className="bg-white p-3.5 border border-slate-200 space-y-2 text-xs">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                      <span className="font-semibold text-slate-700">Concrete (Building Structures):</span>
-                      <span className="font-mono font-bold text-slate-900">{constructionMetrics.totalConcreteInvested.toLocaleString()} units</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                      <span className="text-slate-600">Current Concrete Price:</span>
-                      <span className="font-mono font-semibold text-slate-900">{constructionMetrics.concretePrice.toFixed(3)} BTC</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                      <span className="text-slate-600">Hourly Change in Price:</span>
-                      <span className={`font-mono font-bold ${constructionMetrics.concrete1hPct > 0 ? 'text-emerald-600' : constructionMetrics.concrete1hPct < 0 ? 'text-rose-600' : 'text-slate-600'}`}>
-                        {constructionMetrics.concrete1hPct > 0 ? '+' : ''}{constructionMetrics.concrete1hPct.toFixed(2)}%
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between pt-0.5">
-                      <span className="font-semibold text-slate-700">Invested:</span>
-                      <span className="font-mono font-black text-slate-900">{constructionMetrics.totalConcreteValue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC</span>
-                    </div>
-                  </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
+                        <th className="py-2.5 px-4 font-bold">Item</th>
+                        <th className="py-2.5 px-3 font-bold text-right">Quantity</th>
+                        <th className="py-2.5 px-3 font-bold text-right">Price</th>
+                        <th className="py-2.5 px-3 font-bold text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="font-mono">
+                      <tr>
+                        <td className="py-2.5 px-4 font-bold text-slate-900">Steel</td>
+                        <td className="py-2.5 px-3 text-right">{constructionMetrics.totalSteelInvested.toLocaleString()} units</td>
+                        <td className="py-2.5 px-3 text-right text-emerald-500">{constructionMetrics.steelPrice.toFixed(3)} BTC</td>
+                        <td className="py-2.5 px-3 text-right font-black text-emerald-500">{constructionMetrics.totalSteelValue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2.5 px-4 font-bold text-slate-900">Concrete</td>
+                        <td className="py-2.5 px-3 text-right">{constructionMetrics.totalConcreteInvested.toLocaleString()} units</td>
+                        <td className="py-2.5 px-3 text-right text-emerald-500">{constructionMetrics.concretePrice.toFixed(3)} BTC</td>
+                        <td className="py-2.5 px-3 text-right font-black text-emerald-500">{constructionMetrics.totalConcreteValue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-black text-slate-900">
+                        <td className="py-3 px-4" colSpan={3}>Total Invested</td>
+                        <td className="py-3 px-3 text-right text-emerald-500">{(constructionMetrics.totalSteelValue + constructionMetrics.totalConcreteValue).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC</td>
+                      </tr>
+                    </tfoot>
+                  </table>
                 </div>
               </div>
 
@@ -808,35 +790,51 @@ export default function MetricBreakdownModal({
                   <span className="text-xs font-bold font-mono text-slate-700 uppercase">
                     Asset Valuation Breakdown
                   </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Sum of assets = 100.0% of portfolio
-                  </span>
+
+                </div>
+                <div className="px-4 py-3 border-b border-slate-200">
+                  <div className="flex h-3 overflow-hidden rounded bg-slate-100">
+                    {assetValuationBreakdown.map(asset => {
+                      const colors = { facilities: 'bg-blue-500', items: 'bg-amber-500', money: 'bg-emerald-500', equipment: 'bg-slate-500', weapons: 'bg-rose-500' };
+                      return <div key={asset.id} className={`${colors[asset.id] || 'bg-slate-400'}`} style={{ width: `${asset.sharePct}%` }} title={`${asset.label}: ${asset.sharePct.toFixed(1)}%`} />;
+                    })}
+                  </div>
+                  <div className="flex flex-wrap gap-3 mt-2 text-[10px] font-mono text-slate-600">
+                    {assetValuationBreakdown.map(asset => {
+                      const colors = { facilities: 'bg-blue-500', items: 'bg-amber-500', money: 'bg-emerald-500', equipment: 'bg-slate-500', weapons: 'bg-rose-500' };
+                      return (
+                        <span key={asset.id} className="flex items-center gap-1">
+                          <span className={`w-2 h-2 rounded-sm ${colors[asset.id] || 'bg-slate-400'}`} />
+                          {asset.label}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
                         <th className="py-2.5 px-4 font-bold">Asset Category</th>
-                        <th className="py-2.5 px-3 font-bold">Details</th>
                         <th className="py-2.5 px-3 font-bold text-right">Current Value</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Past 1h Change</th>
                         <th className="py-2.5 px-4 font-bold text-right">Share of Portfolio</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-mono">
                       {assetValuationBreakdown.map(asset => (
                         <tr key={asset.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="py-3 px-4 font-bold text-slate-900 font-sans">
+                          <td className="py-3 px-4 font-bold text-slate-900 font-sans flex items-center gap-2">
+                            <span className={`w-2.5 h-2.5 rounded-sm ${
+                              asset.id === 'facilities' ? 'bg-blue-500' :
+                              asset.id === 'items' ? 'bg-amber-500' :
+                              asset.id === 'money' ? 'bg-emerald-500' :
+                              asset.id === 'equipment' ? 'bg-slate-500' :
+                              'bg-rose-500'
+                            }`} />
                             {asset.label}
                           </td>
-                          <td className="py-3 px-3 text-slate-500 font-sans text-[11px]">
-                            {asset.description}
-                          </td>
-                          <td className="py-3 px-3 text-right font-black text-slate-900">
+                          <td className="py-3 px-3 text-right font-black text-emerald-500">
                             {asset.value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC
-                          </td>
-                          <td className={`py-3 px-3 text-right font-bold ${asset.change1h > 0 ? 'text-emerald-500' : asset.change1h < 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                            {asset.change1h > 0 ? '+' : ''}{asset.change1h.toFixed(1)} ({asset.change1hPct > 0 ? '+' : ''}{asset.change1hPct.toFixed(2)}%)
                           </td>
                           <td className="py-3 px-4 text-right font-bold text-slate-800">
                             {asset.sharePct.toFixed(1)}%
@@ -846,14 +844,11 @@ export default function MetricBreakdownModal({
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-black text-slate-900">
-                        <td className="py-3 px-4" colSpan={2}>
+                        <td className="py-3 px-4">
                           PORTFOLIO VALUATION TOTAL
                         </td>
-                        <td className="py-3 px-3 text-right text-slate-900 text-sm">
+                        <td className="py-3 px-3 text-right text-emerald-500 font-black text-sm">
                           {liveTotalNetWorth.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC
-                        </td>
-                        <td className={`py-3 px-3 text-right ${hourlyStats.netWorthCoins > 0 ? 'text-emerald-500' : hourlyStats.netWorthCoins < 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                          {hourlyStats.netWorthCoins > 0 ? '+' : ''}{hourlyStats.netWorthCoins.toFixed(1)} ({hourlyStats.netWorthPct > 0 ? '+' : ''}{hourlyStats.netWorthPct.toFixed(2)}%)
                         </td>
                         <td className="py-3 px-4 text-right">
                           100.0%
@@ -869,20 +864,18 @@ export default function MetricBreakdownModal({
           {/* 2. BASE DAILY REVENUE BREAKDOWN */}
           {activeMetric === 'revenue' && (
             <div className="space-y-4">
-              <div className="bg-white p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">
-                    Total Base Daily Revenue
-                  </div>
-                  <div className={`text-2xl sm:text-3xl font-black font-mono ${
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Total Base Daily Revenue</div>
+                  <div className={`text-2xl font-black font-mono mt-1 ${
                     marketOverview.totalBaseGrossRevenue > 0 ? 'text-emerald-600' : marketOverview.totalBaseGrossRevenue < 0 ? 'text-red-600' : 'text-blue-600'
                   }`}>
-                    {marketOverview.totalBaseGrossRevenue > 0 ? '+' : ''}{marketOverview.totalBaseGrossRevenue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-                    <span className="text-xs font-normal text-slate-500 ml-1.5">BTC/day</span>
+                    {marketOverview.totalBaseGrossRevenue > 0 ? '+' : ''}{marketOverview.totalBaseGrossRevenue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC/day
                   </div>
                 </div>
-                <div className="text-left sm:text-right text-xs font-mono text-slate-600">
-                  <div>Daily Output: <span className="font-bold text-slate-900">{marketOverview.totalBaseDailyUnits.toFixed(1)} units/day</span></div>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Total Daily Output Units</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{marketOverview.totalBaseDailyUnits.toFixed(1)} units/day</div>
                 </div>
               </div>
 
@@ -891,9 +884,7 @@ export default function MetricBreakdownModal({
                   <span className="text-xs font-bold font-mono text-slate-700 uppercase">
                     Revenue Per Company
                   </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Gross sales = Daily units * Spot price
-                  </span>
+
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
@@ -936,7 +927,7 @@ export default function MetricBreakdownModal({
                                 {c.recipe?.name || c.itemCode}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-right text-slate-600">
+                            <td className="py-2.5 px-3 text-right text-emerald-500">
                               {spotPrice.toFixed(3)}
                             </td>
                             <td className="py-2.5 px-3 text-right font-bold text-slate-800">
@@ -977,33 +968,82 @@ export default function MetricBreakdownModal({
                   </table>
                 </div>
               </div>
+
+              {/* Revenue by product visual + table */}
+              <div className="bg-white border border-slate-200 p-4 space-y-3">
+                <div className="text-xs font-bold font-mono text-slate-700 uppercase">Revenue By Product</div>
+                {(() => {
+                  const map = {};
+                  companies.forEach(c => {
+                    if (isCompanyDisabled(c)) return;
+                    const key = c.recipe?.name || c.itemCode;
+                    const spot = c.spotPrice || prices[c.itemCode] || 1.0;
+                    const units = c.baseUnits || 0;
+                    const rev = c.grossRevenue || (units * spot);
+                    if (!map[key]) map[key] = { name: key, spot, units: 0, rev: 0 };
+                    map[key].units += units;
+                    map[key].rev += rev;
+                    map[key].spot = spot;
+                  });
+                  const rows = Object.values(map);
+                  const total = rows.reduce((s,r)=>s+r.rev,0) || 1;
+                  const colors = ['bg-blue-500','bg-amber-500','bg-emerald-500','bg-slate-500','bg-rose-500','bg-purple-500'];
+                  return (
+                    <>
+                      <div className="flex h-3 overflow-hidden rounded bg-slate-100">
+                        {rows.map((r,i) => (
+                          <div key={r.name} className={colors[i % colors.length]} style={{ width: `${(r.rev/total)*100}%` }} title={`${r.name}: ${((r.rev/total)*100).toFixed(1)}%`} />
+                        ))}
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
+                              <th className="py-2.5 px-4 font-bold">Product</th>
+                              <th className="py-2.5 px-3 font-bold text-right">Spot Price</th>
+                              <th className="py-2.5 px-3 font-bold text-right">Units / Day</th>
+                              <th className="py-2.5 px-3 font-bold text-right">Revenue</th>
+                              <th className="py-2.5 px-4 font-bold text-right">Share</th>
+                            </tr>
+                          </thead>
+                          <tbody className="font-mono">
+                            {rows.map((r,i) => (
+                              <tr key={r.name} className="hover:bg-slate-50">
+                                <td className="py-2.5 px-4 font-bold text-slate-900 flex items-center gap-2">
+                                  <span className={`w-2 h-2 rounded-sm ${colors[i % colors.length]}`} />
+                                  {r.name}
+                                </td>
+                                <td className="py-2.5 px-3 text-right text-emerald-500">{r.spot.toFixed(3)}</td>
+                                <td className="py-2.5 px-3 text-right text-slate-800">{r.units.toFixed(1)}</td>
+                                <td className="py-2.5 px-3 text-right font-black text-emerald-600">{r.rev.toFixed(1)}</td>
+                                <td className="py-2.5 px-4 text-right font-bold text-slate-800">{((r.rev/total)*100).toFixed(1)}%</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
             </div>
           )}
 
           {/* 3. RAW MATERIAL COSTS BREAKDOWN */}
           {activeMetric === 'rawCosts' && (
             <div className="space-y-4">
-              <div className="bg-white p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">
-                    Total Raw Material Costs
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black font-mono">
-                    {rawCostsBreakdown.totalDailyExpense > 0 ? (
-                      <span className="text-red-500">
-                        -{rawCostsBreakdown.totalDailyExpense.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-                      </span>
-                    ) : (
-                      <span className="text-blue-500">
-                        0.0
-                      </span>
-                    )}
-                    <span className="text-xs font-normal text-slate-500 ml-1.5">BTC/day</span>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Manufacturing Facilities</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{rawCostsBreakdown.mfgCount}</div>
                 </div>
-                <div className="text-left sm:text-right text-xs font-mono text-slate-600">
-                  <div>Manufacturing Facilities: <span className="font-bold text-slate-900">{rawCostsBreakdown.mfgCount}</span></div>
-                  <div>Daily Raw Demand: <span className="font-bold text-slate-900">{rawCostsBreakdown.totalRawUnits.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} units/d</span></div>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Total Raw Materials Needed</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{rawCostsBreakdown.totalRawUnits.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} units/d</div>
+                </div>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Total Cost</div>
+                  <div className="text-2xl font-black font-mono text-red-500 mt-1">-{rawCostsBreakdown.totalDailyExpense.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} BTC/day</div>
                 </div>
               </div>
 
@@ -1071,7 +1111,7 @@ export default function MetricBreakdownModal({
                               <td className="py-2.5 px-3 text-right font-bold text-slate-900">
                                 {item.disabled ? '0.0' : item.rawUnitsNeeded.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                               </td>
-                              <td className="py-2.5 px-3 text-right text-slate-700">
+                              <td className="py-2.5 px-3 text-right text-emerald-500">
                                 {item.rawPrice.toFixed(3)} BTC
                               </td>
                               <td className="py-2.5 px-3 text-right font-black text-rose-600">
@@ -1120,463 +1160,122 @@ export default function MetricBreakdownModal({
 
           {/* 3B. RAW MATERIAL SUPPLY, DEFICIT & BOTTLENECK ANALYSIS */}
           {activeMetric === 'rawSupply' && (
-            <div className="space-y-5">
-              {/* Executive KPI Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {/* 1. Deficit Cost */}
-                <div className="bg-white p-4 border border-slate-200 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono font-bold uppercase text-slate-500">Daily Deficit Cost</span>
-                      {rawSupplyAnalysis.deficitCount > 0 ? (
-                        <span className="px-1.5 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-bold font-mono rounded">
-                          {rawSupplyAnalysis.deficitCount} Deficit{rawSupplyAnalysis.deficitCount > 1 ? 's' : ''}
-                        </span>
-                      ) : (
-                        <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold font-mono rounded">
-                          Balanced
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xl sm:text-2xl font-black font-mono mt-1 text-rose-600">
-                      {rawSupplyAnalysis.totalDeficitCostDaily > 0 
-                        ? `-${rawSupplyAnalysis.totalDeficitCostDaily.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
-                        : '0.00'}
-                      <span className="text-xs font-normal text-slate-500 ml-1">BTC/d</span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-sans mt-2">
-                    Open market procurement needed to prevent production shutdowns
-                  </div>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Raw Materials Produced / Day</div>
+                  <div className="text-2xl font-black font-mono text-purple-600 mt-1">{rawSupplyAnalysis.commodityRows.reduce((s,r)=>s+r.supply,0).toFixed(1)} units/day</div>
                 </div>
-
-                {/* 2. Lost Output Revenue */}
-                <div className="bg-white p-4 border border-slate-200 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono font-bold uppercase text-slate-500">Lost Output at Risk</span>
-                      <span className="text-[10px] text-amber-600 font-bold font-mono flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3" /> Bottleneck
-                      </span>
-                    </div>
-                    <div className="text-xl sm:text-2xl font-black font-mono mt-1 text-amber-600">
-                      {rawSupplyAnalysis.totalLostRevenueDaily > 0 
-                        ? `-${rawSupplyAnalysis.totalLostRevenueDaily.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
-                        : '0.00'}
-                      <span className="text-xs font-normal text-slate-500 ml-1">BTC/d</span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-sans mt-2">
-                    Gross finished goods revenue unproduced if missing inputs are not bought
-                  </div>
-                </div>
-
-                {/* 3. Net Margin Value Add */}
-                <div className="bg-white p-4 border border-slate-200 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono font-bold uppercase text-slate-500">Net Import Value-Add</span>
-                      <span className="text-[10px] text-emerald-700 font-bold font-mono flex items-center gap-0.5">
-                        <TrendingUp className="w-3 h-3" /> Arbitrage
-                      </span>
-                    </div>
-                    <div className="text-xl sm:text-2xl font-black font-mono mt-1 text-emerald-600">
-                      +{rawSupplyAnalysis.totalNetValueAddLostDaily.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      <span className="text-xs font-normal text-slate-500 ml-1">BTC/d</span>
-                    </div>
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-sans mt-2">
-                    Net profit captured by buying missing inputs vs. halting production
-                  </div>
-                </div>
-
-                {/* 4. Self Sufficiency */}
-                <div className="bg-white p-4 border border-slate-200 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono font-bold uppercase text-slate-500">Internal Supply Autarky</span>
-                      <span className={`text-[10px] font-bold font-mono px-1.5 py-0.2 rounded ${
-                        rawSupplyAnalysis.overallSelfSufficiencyPct >= 100 
-                          ? 'bg-emerald-100 text-emerald-800' 
-                          : rawSupplyAnalysis.overallSelfSufficiencyPct >= 50 
-                            ? 'bg-amber-100 text-amber-800' 
-                            : 'bg-rose-100 text-rose-800'
-                      }`}>
-                        {rawSupplyAnalysis.overallSelfSufficiencyPct >= 100 ? 'Self-Reliant' : 'Dependent'}
-                      </span>
-                    </div>
-                    <div className="text-xl sm:text-2xl font-black font-mono mt-1 text-slate-900">
-                      {rawSupplyAnalysis.overallSelfSufficiencyPct.toFixed(1)}%
-                    </div>
-                  </div>
-                  <div className="space-y-1 mt-2">
-                    <div className="w-full bg-slate-100 h-1.5 overflow-hidden">
-                      <div 
-                        className={`h-full transition-all duration-300 ${
-                          rawSupplyAnalysis.overallSelfSufficiencyPct >= 100 ? 'bg-emerald-500' : rawSupplyAnalysis.overallSelfSufficiencyPct >= 50 ? 'bg-amber-500' : 'bg-rose-500'
-                        }`}
-                        style={{ width: `${Math.min(100, Math.max(0, rawSupplyAnalysis.overallSelfSufficiencyPct))}%` }}
-                      />
-                    </div>
-                    <div className="text-[10px] text-slate-500 font-mono flex justify-between">
-                      <span>{rawSupplyAnalysis.totalCoveredUnitsAll.toFixed(0)} supplied</span>
-                      <span>{rawSupplyAnalysis.totalDemandUnitsAll.toFixed(0)} demanded</span>
-                    </div>
-                  </div>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Manufactured Products / Day</div>
+                  <div className="text-2xl font-black font-mono text-purple-600 mt-1">{companies.filter(c=>!isCompanyDisabled(c)).reduce((s,c)=>s+(c.baseUnits||0),0).toFixed(1)} units/day</div>
                 </div>
               </div>
 
-              {/* Main Supply vs Demand Ledger Table */}
-              <div className="bg-white border border-slate-200 overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <div>
-                    <span className="text-xs font-bold font-mono text-slate-800 uppercase tracking-wide">
-                      Raw Material Supply vs. Demand & Deficit Ledger
-                    </span>
-                    <span className="text-[11px] text-slate-500 font-mono ml-2">
-                      (Total In-House Supply − Factory Demand = Net Surplus / Deficit)
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-mono text-slate-500">
-                    {rawSupplyAnalysis.commodityRows.length} active commodity streams tracked
-                  </div>
+              <div className="bg-white border border-slate-200 p-4 space-y-3">
+                <div className="text-xs font-bold font-mono text-slate-700 uppercase">Manufactured vs Raw Materials</div>
+                {(() => {
+                  const rawProduced = rawSupplyAnalysis.commodityRows.reduce((s,r)=>s+r.supply,0);
+                  const rawDemanded = rawSupplyAnalysis.totalDemandUnitsAll;
+                  const manufactured = companies.filter(c=>!isCompanyDisabled(c)).reduce((s,c)=>s+(c.baseUnits||0),0);
+                  const maxv = Math.max(rawProduced, rawDemanded, manufactured, 1);
+                  return (
+                    <div className="space-y-2 text-xs font-mono">
+                      <div>
+                        <div className="flex justify-between text-slate-600 mb-1"><span>Raw materials produced</span><span className="text-purple-600 font-bold">{rawProduced.toFixed(1)} units/day</span></div>
+                        <div className="w-full bg-slate-100 h-2"><div className="h-full bg-purple-500" style={{ width: `${(rawProduced/maxv)*100}%` }} /></div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-slate-600 mb-1"><span>Raw materials demanded</span><span className="text-slate-800 font-bold">{rawDemanded.toFixed(1)} units/day</span></div>
+                        <div className="w-full bg-slate-100 h-2"><div className="h-full bg-slate-400" style={{ width: `${(rawDemanded/maxv)*100}%` }} /></div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-slate-600 mb-1"><span>Manufactured products</span><span className="text-purple-600 font-bold">{manufactured.toFixed(1)} units/day</span></div>
+                        <div className="w-full bg-slate-100 h-2"><div className="h-full bg-purple-300" style={{ width: `${(manufactured/maxv)*100}%` }} /></div>
+                      </div>
+                      <div className="text-slate-500 pt-1">Deficit or surplus = raw materials produced - raw materials demanded.</div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="bg-white border border-slate-200 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-bold uppercase text-slate-500">Internal Supply Autarky</span>
+                  <span className={`text-[10px] font-bold font-mono px-1.5 py-0.5 rounded ${rawSupplyAnalysis.overallSelfSufficiencyPct >= 100 ? 'bg-emerald-100 text-emerald-800' : rawSupplyAnalysis.overallSelfSufficiencyPct >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
+                    {rawSupplyAnalysis.overallSelfSufficiencyPct >= 100 ? 'Self-Reliant' : 'Dependent'}
+                  </span>
                 </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                        <th className="py-2.5 px-4 font-bold">Raw Material</th>
-                        <th className="py-2.5 px-3 font-bold text-right">In-House Supply</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Factory Demand</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Net Balance</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Coverage</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Deficit Cost</th>
-                        <th className="py-2.5 px-3 font-bold">Impacted Product</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Units Not Produced</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Lost Revenue</th>
-                        <th className="py-2.5 px-4 font-bold text-center">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono">
-                      {rawSupplyAnalysis.commodityRows.length === 0 ? (
-                        <tr>
-                          <td colSpan={10} className="py-10 text-center text-slate-400 font-sans">
-                            No active raw material production or factory consumption streams found.
-                          </td>
-                        </tr>
-                      ) : (
-                        rawSupplyAnalysis.commodityRows.map((row) => {
-                          const rawTheme = getCompanyTheme(row.rawCode);
-                          return (
-                            <tr 
-                              key={row.rawCode} 
-                              className={`transition-colors ${rawTheme.rowGradient}`}
-                            >
-                              {/* Raw Material Name & Spot Price */}
-                              <td className="py-3 px-4 font-bold text-slate-900 font-sans">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${rawTheme.pillTag}`}>
-                                    {row.rawCode}
-                                  </span>
-                                  <span>{row.rawName}</span>
-                                </div>
-                                <div className="text-[10px] text-slate-500 font-mono font-normal mt-0.5">
-                                  {row.rawPrice.toFixed(3)} BTC/unit
-                                </div>
-                              </td>
-
-                              {/* Daily Supply */}
-                              <td className="py-3 px-3 text-right font-bold text-slate-900">
-                                <div>{row.supply.toFixed(1)} <span className="text-[10px] text-slate-400 font-normal">u/d</span></div>
-                                <div className="text-[10px] text-slate-500 font-sans font-normal">
-                                  {row.producers.length} source{row.producers.length !== 1 ? 's' : ''}
-                                </div>
-                              </td>
-
-                              {/* Daily Demand */}
-                              <td className="py-3 px-3 text-right font-bold text-slate-800">
-                                <div>{row.demand.toFixed(1)} <span className="text-[10px] text-slate-400 font-normal">u/d</span></div>
-                                <div className="text-[10px] text-slate-500 font-sans font-normal">
-                                  {row.consumers.length} factor{row.consumers.length !== 1 ? 'ies' : 'y'}
-                                </div>
-                              </td>
-
-                              {/* Net Balance */}
-                              <td className="py-3 px-3 text-right whitespace-nowrap font-black">
-                                <span className={row.isDeficit ? 'text-rose-600' : row.isSurplus ? 'text-emerald-600' : 'text-slate-600'}>
-                                  {row.balance > 0 ? `+${row.balance.toFixed(1)}` : row.balance.toFixed(1)} u/d
-                                </span>
-                              </td>
-
-                              {/* Coverage */}
-                              <td className="py-3 px-3 text-right font-bold">
-                                <span className={
-                                  row.coveragePct >= 100 
-                                    ? 'text-emerald-700' 
-                                    : row.coveragePct >= 50 
-                                      ? 'text-amber-700' 
-                                      : 'text-rose-700'
-                                }>
-                                  {row.coveragePct.toFixed(1)}%
-                                </span>
-                              </td>
-
-                              {/* Deficit Cost */}
-                              <td className="py-3 px-3 text-right font-black whitespace-nowrap">
-                                {row.isDeficit ? (
-                                  <span className="text-rose-600">
-                                    -{row.deficitCost.toFixed(2)} BTC
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400">0.00 BTC</span>
-                                )}
-                              </td>
-
-                              {/* Impacted Product */}
-                              <td className="py-3 px-3 font-semibold text-slate-800 capitalize font-sans">
-                                {row.consumers.length > 0 ? (
-                                  <div className="flex items-center gap-1 flex-wrap">
-                                    {row.consumers.map(cons => {
-                                      const consTheme = getCompanyTheme(cons.itemCode || cons.finishedName);
-                                      return (
-                                        <span key={cons.companyId} className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${consTheme.pillTag}`}>
-                                          {cons.finishedName}
-                                        </span>
-                                      );
-                                    })}
-                                  </div>
-                                ) : (
-                                  row.bottleneckFinishedName
-                                )}
-                              </td>
-
-                              {/* Units Not Produced */}
-                              <td className="py-3 px-3 text-right font-black whitespace-nowrap">
-                                {row.unproducedFinishedUnits > 0 ? (
-                                  <span className="text-rose-600 font-black">
-                                    -{row.unproducedFinishedUnits.toFixed(1)} <span className="text-[10px] font-normal">u/d</span>
-                                  </span>
-                                ) : (
-                                  <span className="text-emerald-700 font-semibold">0.0 u/d</span>
-                                )}
-                              </td>
-
-                              {/* Lost Revenue */}
-                              <td className="py-3 px-3 text-right font-black whitespace-nowrap">
-                                {row.lostRevenue > 0 ? (
-                                  <span className="text-amber-600">
-                                    -{row.lostRevenue.toFixed(2)} BTC
-                                  </span>
-                                ) : (
-                                  <span className="text-emerald-700">0.00 BTC</span>
-                                )}
-                              </td>
-
-                              {/* Status Badge */}
-                              <td className="py-3 px-4 text-center whitespace-nowrap">
-                                {row.isDeficit ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold uppercase font-mono">
-                                    <AlertTriangle className="w-3 h-3 text-rose-600" />
-                                    Deficit
-                                  </span>
-                                ) : row.isSurplus ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase font-mono">
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                    Surplus
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-bold uppercase font-mono">
-                                    Balanced
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-black text-slate-900 text-xs">
-                        <td className="py-3 px-4">
-                          PORTFOLIO TOTALS
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          {rawSupplyAnalysis.commodityRows.reduce((s, r) => s + r.supply, 0).toFixed(1)} u/d
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          {rawSupplyAnalysis.totalDemandUnitsAll.toFixed(1)} u/d
-                        </td>
-                        <td className="py-3 px-3 text-right whitespace-nowrap">
-                          {(() => {
-                            const net = rawSupplyAnalysis.commodityRows.reduce((s, r) => s + r.supply, 0) - rawSupplyAnalysis.totalDemandUnitsAll;
-                            return (
-                              <span className={net < 0 ? 'text-rose-600' : 'text-emerald-600'}>
-                                {net > 0 ? `+${net.toFixed(1)}` : net.toFixed(1)} u/d
-                              </span>
-                            );
-                          })()}
-                        </td>
-                        <td className="py-3 px-3 text-right text-slate-800">
-                          {rawSupplyAnalysis.overallSelfSufficiencyPct.toFixed(1)}%
-                        </td>
-                        <td className="py-3 px-3 text-right text-rose-600 whitespace-nowrap">
-                          -{rawSupplyAnalysis.totalDeficitCostDaily.toFixed(2)} BTC
-                        </td>
-                        <td className="py-3 px-3 text-slate-400">
-                          —
-                        </td>
-                        <td className="py-3 px-3 text-right text-rose-600 whitespace-nowrap">
-                          -{rawSupplyAnalysis.commodityRows.reduce((s, r) => s + r.unproducedFinishedUnits, 0).toFixed(1)} u/d
-                        </td>
-                        <td className="py-3 px-3 text-right text-amber-600 whitespace-nowrap">
-                          -{rawSupplyAnalysis.totalLostRevenueDaily.toFixed(2)} BTC
-                        </td>
-                        <td className="py-3 px-4 text-center text-slate-500 font-normal">
-                          {rawSupplyAnalysis.deficitCount} Deficits
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                <div className="text-xl font-black font-mono text-slate-900">{rawSupplyAnalysis.overallSelfSufficiencyPct.toFixed(1)}%</div>
+                <div className="w-full bg-slate-100 h-1.5 overflow-hidden">
+                  <div className={`h-full transition-all duration-300 ${rawSupplyAnalysis.overallSelfSufficiencyPct >= 100 ? 'bg-emerald-500' : rawSupplyAnalysis.overallSelfSufficiencyPct >= 50 ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${Math.min(100, Math.max(0, rawSupplyAnalysis.overallSelfSufficiencyPct))}%` }} />
+                </div>
+                <div className="text-[10px] text-slate-500 font-mono flex justify-between">
+                  <span>{rawSupplyAnalysis.totalCoveredUnitsAll.toFixed(0)} supplied</span>
+                  <span>{rawSupplyAnalysis.totalDemandUnitsAll.toFixed(0)} demanded</span>
                 </div>
               </div>
 
-              {/* Deep-Dive Analysis & Actionable Blueprint */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {/* 1. Downstream Factory Bottleneck Impact */}
-                <div className="bg-white border border-slate-200 p-4 space-y-3">
-                  <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                    <Factory className="w-4 h-4 text-amber-600" />
-                    <span className="text-xs font-bold font-mono text-slate-900 uppercase">
-                      Factory Bottleneck & Arbitrage Analysis
-                    </span>
+              <div className="bg-white border border-slate-200 p-4 space-y-2">
+                <div className="text-xs font-bold font-mono text-slate-700 uppercase">Deficit Costs</div>
+                <div className="text-xl font-black font-mono text-rose-600">-{rawSupplyAnalysis.totalDeficitCostDaily.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} BTC/day</div>
+                {rawSupplyAnalysis.commodityRows.filter(r=>r.isDeficit).map(r => (
+                  <div key={r.rawCode} className="text-xs font-sans text-slate-600 flex justify-between">
+                    <span>{r.rawName}</span>
+                    <span className="font-mono text-rose-600">-{r.deficitCost.toFixed(2)} BTC/day</span>
                   </div>
-
-                  {rawSupplyAnalysis.deficitCount === 0 ? (
-                    <div className="p-3 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-sans">
-                      <div className="font-bold flex items-center gap-1.5 mb-1">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        Zero Production Bottlenecks
-                      </div>
-                      All operating manufacturing facilities are 100% supplied by internal extraction or have zero raw deficit constraints.
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {rawSupplyAnalysis.commodityRows.filter(r => r.isDeficit).map(deficit => (
-                        <div key={deficit.rawCode} className="p-3 bg-slate-50 border border-slate-200 space-y-1.5 text-xs font-sans">
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-900 font-mono text-sm">
-                              {deficit.rawName} Bottleneck
-                            </span>
-                            <span className="font-mono text-xs font-bold text-rose-600">
-                              -{deficit.deficitUnits.toFixed(1)} units/d missing
-                            </span>
-                          </div>
-
-                          <div className="text-slate-600 leading-relaxed text-[11px]">
-                            Consuming facilities lack raw inputs to run at full capacity:
-                            <ul className="list-disc list-inside mt-1 space-y-0.5 font-mono text-slate-700">
-                              {deficit.consumers.map(cons => (
-                                <li key={cons.companyId}>
-                                  <strong>{cons.companyName}</strong>: requires {cons.rawNeeded.toFixed(1)} {deficit.rawName}/d to produce {cons.finishedUnits.toFixed(1)} {cons.finishedName}/d
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div className="p-2 bg-white border border-slate-200 text-[11px] font-mono space-y-1 mt-2">
-                            <div className="flex justify-between text-slate-600">
-                              <span>Raw Import Cost:</span>
-                              <span className="text-rose-600 font-bold">-{deficit.deficitCost.toFixed(2)} BTC/d</span>
-                            </div>
-                            <div className="flex justify-between text-slate-600">
-                              <span>Finished Goods Value Created:</span>
-                              <span className="text-slate-900 font-bold">+{deficit.lostRevenue.toFixed(2)} BTC/d</span>
-                            </div>
-                            <div className="flex justify-between text-emerald-700 border-t border-slate-100 pt-1 font-bold">
-                              <span>Net Manufacturing Arbitrage:</span>
-                              <span>+{deficit.netValueAddLost.toFixed(2)} BTC/d ({deficit.roiOfProcurement.toFixed(0)}% ROI)</span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* 2. Industrial Expansion Blueprint */}
-                <div className="bg-white border border-slate-200 p-4 space-y-3">
-                  <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                    <ShieldAlert className="w-4 h-4 text-blue-600" />
-                    <span className="text-xs font-bold font-mono text-slate-900 uppercase">
-                      Industrial Expansion Blueprint (Autarky Roadmap)
-                    </span>
-                  </div>
-
-                  <div className="space-y-2.5 text-xs font-sans">
-                    {rawSupplyAnalysis.deficitCount > 0 ? (
-                      rawSupplyAnalysis.commodityRows.filter(r => r.isDeficit).map(deficit => (
-                        <div key={`blueprint-${deficit.rawCode}`} className="p-3 bg-blue-50/50 border border-blue-200 space-y-1.5">
-                          <div className="font-bold text-slate-900 flex items-center justify-between">
-                            <span>Close {deficit.rawName} Deficit</span>
-                            <span className="font-mono text-blue-700 text-[11px]">
-                              +{deficit.deficitUnits.toFixed(1)} u/d required
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-600 leading-relaxed">
-                            {deficit.producers.length > 0 ? (
-                              <>
-                                You already own <strong>{deficit.producers.length} {deficit.rawName} facility</strong> ({deficit.producers.map(p => p.name).join(', ')}). Upgrade their engine tier or expand the workforce to close the remaining gap of {deficit.deficitUnits.toFixed(1)} units/day.
-                              </>
-                            ) : (
-                              <>
-                                You currently operate <strong>zero {deficit.rawName} extraction facilities</strong>. Founding a dedicated {deficit.rawName} extraction company will eliminate the {deficit.deficitCost.toFixed(2)} BTC/day open-market expense.
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="p-3 bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
-                        <div className="font-bold mb-1">Full Supply Independence Achieved</div>
-                        Your portfolio does not rely on open market raw material imports. All downstream finished goods production is insulated from commodity price shocks.
-                      </div>
-                    )}
-
-                    {/* Surplus Intelligence */}
-                    {rawSupplyAnalysis.surplusCount > 0 && (
-                      <div className="p-3 bg-slate-50 border border-slate-200 space-y-1">
-                        <div className="font-bold text-slate-800 font-mono text-xs">
-                          Exportable Surplus Commodities:
-                        </div>
-                        <div className="text-[11px] text-slate-600 leading-relaxed">
-                          You produce surplus in {rawSupplyAnalysis.commodityRows.filter(r => r.isSurplus).map(r => `${r.rawName} (+${r.surplusUnits.toFixed(1)} u/d)`).join(', ')}. These generate up to <strong>+{rawSupplyAnalysis.totalSurplusValueDaily.toFixed(2)} BTC/day</strong> in external spot sales.
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                ))}
               </div>
+
+              {rawSupplyAnalysis.surplusCount > 0 && (
+                <div className="bg-white border border-slate-200 p-4 space-y-2">
+                  <div className="text-xs font-bold font-mono text-slate-700 uppercase">Surplus Redistribution (Equal Share)</div>
+                  {rawSupplyAnalysis.commodityRows.filter(r => r.isSurplus).map(row => {
+                    const consumers = row.consumers || [];
+                    const share = consumers.length > 0 ? (row.surplusUnits / consumers.length) : row.surplusUnits;
+                    return (
+                      <div key={row.rawCode} className="text-xs font-sans text-slate-600">
+                        <div className="font-bold text-slate-900">{row.rawName}: +{row.surplusUnits.toFixed(1)} units/day surplus</div>
+                        {consumers.length > 0 ? (
+                          <div>Shared equally among {consumers.length} affected company(ies): +{share.toFixed(1)} units/day each.</div>
+                        ) : (
+                          <div>No internal consumers. Sell surplus: +{row.surplusValue.toFixed(2)} BTC/day.</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
           {/* 4. BASE SALARIES PAID BREAKDOWN (v0.27+ AI Worker Hourly Salaries) */}
           {activeMetric === 'salaries' && (
             <div className="space-y-4">
-              <div className="bg-white p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">
-                    Total Base Salaries Paid
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black font-mono text-red-500">
-                    -{marketOverview.totalBaseLaborExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    <span className="text-xs font-normal text-slate-500 ml-1.5">BTC/day</span>
-                  </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="bg-white p-3 border border-slate-200">
+                  <div className="text-[10px] font-mono font-bold uppercase text-slate-500">Total Base Salaries Paid</div>
+                  <div className="text-lg font-black font-mono text-red-500 mt-1">-{marketOverview.totalBaseLaborExpense.toFixed(2)} BTC/day</div>
                 </div>
-                <div className="text-left sm:text-right text-xs font-mono text-slate-600">
-                  <div>Hired Workforce: <span className="font-bold text-slate-900">{activeWorkers.length} active workers</span>{allWorkers.length > activeWorkers.length ? ` (${allWorkers.length} total)` : ''} • Managers: <span className="font-bold text-amber-800">{activeManagers.length} hired</span></div>
-                  <div>Worker Wages: <span className="font-bold text-red-600">-{marketOverview.totalWorkerWages.toFixed(2)} BTC</span> • Manager Pay: <span className="font-bold text-red-600">-{marketOverview.totalManagerCost.toFixed(2)} BTC</span></div>
-                  <div className="text-[10px] text-slate-400">Continuous 24-hour shift schedule</div>
+                <div className="bg-white p-3 border border-slate-200">
+                  <div className="text-[10px] font-mono font-bold uppercase text-slate-500">Hired Workforce</div>
+                  <div className="text-lg font-black font-mono text-slate-900 mt-1">{activeWorkers.length}{allWorkers.length > activeWorkers.length ? ` / ${allWorkers.length}` : ''}</div>
+                </div>
+                <div className="bg-white p-3 border border-slate-200">
+                  <div className="text-[10px] font-mono font-bold uppercase text-slate-500">Managers</div>
+                  <div className="text-lg font-black font-mono text-slate-900 mt-1">{activeManagers.length}</div>
+                </div>
+                <div className="bg-white p-3 border border-slate-200">
+                  <div className="text-[10px] font-mono font-bold uppercase text-slate-500">Worker Wages</div>
+                  <div className="text-lg font-black font-mono text-red-500 mt-1">-{marketOverview.totalWorkerWages.toFixed(2)} BTC</div>
+                </div>
+                <div className="bg-white p-3 border border-slate-200">
+                  <div className="text-[10px] font-mono font-bold uppercase text-slate-500">Average Pay / Worker</div>
+                  <div className="text-lg font-black font-mono text-slate-900 mt-1">{activeWorkers.length ? (marketOverview.totalWorkerWages / activeWorkers.length).toFixed(2) : '0.00'} BTC</div>
+                </div>
+                <div className="bg-white p-3 border border-slate-200">
+                  <div className="text-[10px] font-mono font-bold uppercase text-slate-500">Manager Pay</div>
+                  <div className="text-lg font-black font-mono text-red-500 mt-1">-{marketOverview.totalManagerCost.toFixed(2)} BTC</div>
                 </div>
               </div>
 
@@ -1587,11 +1286,11 @@ export default function MetricBreakdownModal({
                   </span>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse text-xs min-w-[780px]">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                        <th className="py-2.5 px-4 font-bold">Employee</th>
-                        <th className="py-2.5 px-3 font-bold">Company</th>
+                        <th className="py-2.5 px-4 font-bold min-w-[140px]">Employee</th>
+                        <th className="py-2.5 px-3 font-bold min-w-[160px]">Company</th>
                         <th className="py-2.5 px-3 font-bold text-right">Hourly Yield (PP/h)</th>
                         <th className="py-2.5 px-3 font-bold text-right">Hourly Salary (BTC/h)</th>
                         <th className="py-2.5 px-3 font-bold text-right">Daily PP</th>
@@ -1619,15 +1318,12 @@ export default function MetricBreakdownModal({
                         return (
                           <React.Fragment key={workerKey}>
                             <tr 
-                              onClick={() => setExpandedWorkerId(isExpanded ? null : workerKey)}
-                              className={`cursor-pointer transition-colors ${isCompDisabled ? 'opacity-60 saturate-40 bg-slate-100/90 text-slate-500' : theme.rowGradient} ${isExpanded ? 'font-semibold' : ''}`}
-                              title="Click to view detailed mathematical breakdown"
+                              onClick={() => setInspectedWorker(w)}
+                              className={`cursor-pointer transition-colors ${isCompDisabled ? 'opacity-60 saturate-40 bg-slate-100/90 text-slate-500' : theme.rowGradient}`}
+                              title="Click to open worker audit popup"
                             >
-                              <td className="py-2.5 px-4 font-bold text-slate-900 font-sans">
+                              <td className="py-2.5 px-4 font-bold text-slate-900 font-sans min-w-[160px] whitespace-nowrap">
                                 <div className="flex items-center space-x-2">
-                                  <span className={`text-[10px] font-mono transition-transform duration-150 inline-block ${isExpanded ? `rotate-90 ${theme.accentText} font-black` : 'text-slate-400'}`}>
-                                    ▶
-                                  </span>
                                   {/* AI Worker Robot Avatar: Blue for male, Pink for female */}
                                   <span 
                                     className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-xs shrink-0 shadow-xs ${
@@ -1642,7 +1338,7 @@ export default function MetricBreakdownModal({
                                   <span className="hover:underline">{w.name || w.username}</span>
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 font-medium text-slate-700">
+                              <td className="py-2.5 px-3 font-medium text-slate-700 min-w-[160px]">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${theme.pillTag}`}>
                                     {w.companyItemCode || 'Product'}
@@ -1994,694 +1690,57 @@ export default function MetricBreakdownModal({
                 </div>
               </div>
 
-              {/* Primary Company P&L Statement with Raw Cost Calculations */}
-              <div className="bg-white border border-slate-200 overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <span className="text-xs font-bold font-mono text-slate-700 uppercase">
-                    P&L Statement Per Company (With Raw Material Math)
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Net Profit = Gross Revenue - Raw Input Costs - Labor Salaries • Click company row to expand accounting math
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                        <th className="py-2.5 px-4 font-bold">Company</th>
-                        <th className="py-2.5 px-3 font-bold">Commodity</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Finished Yield (units/day)</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Gross Revenue (BTC)</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Raw Costs (BTC)</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Salaries (BTC)</th>
-                        <th className="py-2.5 px-3 font-bold text-center">Employees</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Net Profit / Day (BTC)</th>
-                        <th className="py-2.5 px-4 font-bold text-right">Net Margin %</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono">
-                      {companies.map(c => {
-                        const compId = c.id || c._id;
-                        const isExpanded = expandedProfitCompanyId === compId;
-                        const theme = getCompanyTheme(c);
-                        const inputs = getCompanyRawInputs(c);
-                        const isRaw = c.isRaw === true || c.recipe?.type === 'raw' || inputs.length === 0;
-                        const disabled = isCompanyDisabled(c);
-                        // Within the company calculations remain true and exact
-                        const units = (c.baseUnits !== undefined ? c.baseUnits : (c.unitsPerDay || 0));
-                        const finishedSpot = c.spotPrice || prices[c.itemCode] || 1.0;
-                        const rev = (c.grossRevenue || (units * finishedSpot));
-
-                        // Raw cost calculations for this facility
-                        const rawDetails = inputs.map(inp => {
-                          const ratio = inp.qty || 1;
-                          const rawUnits = units * ratio;
-                          const rawPrice = getRawMaterialPrice(inp.id, prices);
-                          const cost = rawUnits * rawPrice;
-                          const unitCost = ratio * rawPrice;
-                          return {
-                            rawId: inp.id,
-                            rawName: RAW_MATERIAL_NAMES[inp.id] || inp.id,
-                            ratio,
-                            rawUnits,
-                            rawPrice,
-                            cost,
-                            unitCost
-                          };
-                        });
-                        const rawCost = isRaw ? 0 : (c.dailyRawExpenseTotal !== undefined ? c.dailyRawExpenseTotal : rawDetails.reduce((s, r) => s + r.cost, 0));
-                        const sal = (c.dailyLaborExpense || 0);
-                        const net = (c.baseNetProfit !== undefined ? c.baseNetProfit : (rev - rawCost - sal));
-                        const margin = rev > 0 ? (net / rev) * 100 : 0;
-                        const workersCount = (c.workersList || c.workers || c.employees || []).length;
-
-                        return (
-                          <React.Fragment key={compId}>
-                            <tr 
-                              onClick={() => setExpandedProfitCompanyId(isExpanded ? null : compId)}
-                              className={`cursor-pointer transition-colors ${disabled ? 'opacity-60 saturate-40 bg-slate-100/90 text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]' : theme.rowGradient} ${isExpanded ? 'font-semibold' : ''}`}
-                              title="Click to view detailed P&L & raw material cost calculation"
-                            >
-                              <td className="py-2.5 px-4 font-bold text-slate-900 font-sans">
-                                <div className="flex items-center space-x-2">
-                                  <span className={`text-[10px] font-mono transition-transform duration-150 inline-block ${isExpanded ? `rotate-90 ${theme.accentText} font-black` : 'text-slate-400'}`}>
-                                    ▶
-                                  </span>
-                                  {disabled && <span className="text-xs shrink-0 select-none" title="Company Disabled">💔</span>}
-                                  <span className="hover:underline">{c.name}</span>
-                                  {disabled && (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
-                                      <span>💔</span>
-                                      <span>Disabled</span>
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${theme.pillTag}`}>
-                                  {c.recipe?.name || c.itemCode}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-black text-slate-800">
-                                {disabled ? '0.0' : units.toFixed(1)}
-                              </td>
-                              <td className="py-2.5 px-3 text-right">
-                                <div className={`font-bold font-mono ${disabled ? 'text-slate-400' : (rev > 0 ? 'text-emerald-600' : rev < 0 ? 'text-red-600' : 'text-blue-600')}`}>
-                                  {disabled ? '0.0' : (rev > 0 ? `+${rev.toFixed(1)}` : rev < 0 ? rev.toFixed(1) : '0.0')}
-                                </div>
-                                <div className="text-[10px] text-slate-500 font-mono">
-                                  @{finishedSpot.toFixed(3)} BTC
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3 text-right">
-                                {isRaw ? (
-                                  <span className="font-bold text-slate-400 font-mono">—</span>
-                                ) : disabled ? (
-                                  <span className="font-bold text-slate-400 font-mono">0.0</span>
-                                ) : (
-                                  <div>
-                                    <div className="font-bold text-red-500 font-mono">
-                                      {rawCost > 0 ? `-${rawCost.toFixed(1)}` : '0.0'}
-                                    </div>
-                                    <div className="text-[10px] text-slate-500 font-mono">
-                                      {rawDetails.map(r => `${r.rawUnits.toFixed(1)} ${r.rawName} @ ${r.rawPrice.toFixed(3)}`).join(' + ')}
-                                    </div>
-                                  </div>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-3 text-right">
-                                <div className={`font-bold font-mono ${disabled ? 'text-slate-400' : (sal > 0 ? 'text-red-500' : 'text-blue-500')}`}>
-                                  {disabled ? '0.0' : (sal > 0 ? `-${sal.toFixed(1)}` : '0.0')}
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-bold font-mono text-slate-800">
-                                {workersCount + (c.hasManager ? 1 : 0)}
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-black">
-                                <span className={disabled ? 'text-slate-400' : (net > 0 ? 'text-emerald-700' : net < 0 ? 'text-red-600' : 'text-blue-600')}>
-                                  {disabled ? '0.0' : (net > 0 ? `+${net.toFixed(1)}` : net < 0 ? net.toFixed(1) : '0.0')}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-4 text-right font-bold">
-                                <span className={disabled ? 'text-slate-400' : (margin > 0 ? 'text-emerald-700' : margin < 0 ? 'text-red-600' : 'text-blue-600')}>
-                                  {disabled ? '—' : `${margin.toFixed(1)}%`}
-                                </span>
-                              </td>
-                            </tr>
-
-                            {/* Inline Expandable P&L & Raw Cost Audit Card */}
-                            {isExpanded && (
-                              <tr className={`border-b-2 ${theme.accentBorder}`}>
-                                <td colSpan={8} className="p-3.5 sm:p-5">
-                                  <div className={`bg-white border ${theme.cardBorder} p-4 sm:p-5 space-y-4 shadow-md relative overflow-hidden rounded-xl`}>
-                                    {/* Top Product Theme Accent Strip */}
-                                    <div className="absolute top-0 inset-x-0 h-1.5" style={{ backgroundColor: theme.accentColor }} />
-
-                                    {/* Header */}
-                                    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 ${theme.cardHeaderBg} -mx-4 -mt-4 p-4 sm:-mx-5 sm:-mt-5 sm:p-5`}>
-                                      <div>
-                                        <div className="flex items-center space-x-2 flex-wrap gap-y-1">
-                                          <span className="text-base font-extrabold text-slate-900 font-sans">
-                                            {c.name}
-                                          </span>
-                                          <span className={`text-[10px] font-mono uppercase px-2 py-0.5 font-bold rounded shadow-xs ${theme.pillTag}`}>
-                                            {c.recipe?.name || c.itemCode} • {theme.label}
-                                          </span>
-                                          <span className="text-xs font-mono font-bold text-slate-600">
-                                            Engine Lv.{c.engineLevel || 1} • Storage Lv.{c.storageLevel || 1}
-                                          </span>
-                                        </div>
-                                        <p className="text-xs text-slate-500 font-sans mt-0.5">
-                                          Unit Economics, Raw Material Recipe Calculations & Net Profit Math
-                                        </p>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setExpandedProfitCompanyId(null);
-                                        }}
-                                        className="px-2 py-1 text-xs font-mono font-bold text-slate-400 hover:text-slate-700 transition cursor-pointer self-start sm:self-auto"
-                                      >
-                                        Collapse ✕
-                                      </button>
-                                    </div>
-
-                                    {/* 4 Math Audit Pillars */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                                      {/* Pillar 1: Gross Revenue Calculation */}
-                                      <div className="bg-emerald-50/60 p-3.5 border border-emerald-200/80 rounded-xl space-y-2 font-mono text-xs">
-                                        <div className="text-[11px] font-bold text-emerald-900 uppercase flex items-center justify-between">
-                                          <span>1. Revenue Math</span>
-                                          <span className="text-emerald-700 font-normal">Gross</span>
-                                        </div>
-                                        <div className="space-y-1 text-slate-600">
-                                          <div className="flex justify-between">
-                                            <span>Daily Output:</span>
-                                            <strong className="text-slate-900 font-bold">{units.toFixed(2)} units/d</strong>
-                                          </div>
-                                          <div className="flex justify-between">
-                                            <span>Market Spot Price:</span>
-                                            <strong className="text-emerald-700 font-bold">{finishedSpot.toFixed(3)} BTC</strong>
-                                          </div>
-                                          <div className="flex justify-between pt-1 border-t border-emerald-200 text-slate-900 font-bold">
-                                            <span>Gross Revenue:</span>
-                                            <strong className="text-emerald-800 font-black">+{rev.toFixed(2)} BTC/d</strong>
-                                          </div>
-                                        </div>
-                                      </div>
-
-                                      {/* Pillar 2: Raw Material Cost Calculation */}
-                                      <div className={`p-3.5 border rounded-xl space-y-2 font-mono text-xs ${isRaw ? 'bg-slate-50 border-slate-200' : 'bg-rose-50/60 border-rose-200/80'}`}>
-                                        <div className="text-[11px] font-bold text-slate-800 uppercase flex items-center justify-between">
-                                          <span>2. Raw Input Math</span>
-                                          <span className="text-slate-500 font-normal">{isRaw ? 'Extraction' : 'Recipe'}</span>
-                                        </div>
-                                        {isRaw ? (
-                                          <div className="space-y-1 text-slate-600">
-                                            <div className="text-slate-700 font-medium pt-1">
-                                              Raw extraction facility.
-                                            </div>
-                                            <div className="text-[11px] text-slate-500">
-                                              Zero upstream material input required.
-                                            </div>
-                                            <div className="flex justify-between pt-1 border-t border-slate-200 text-slate-900 font-bold">
-                                              <span>Raw Expense:</span>
-                                              <strong className="text-slate-600 font-bold">0.00 BTC/d</strong>
-                                            </div>
-                                          </div>
-                                        ) : (
-                                          <div className="space-y-1 text-slate-600">
-                                            {rawDetails.map((r, rIdx) => (
-                                              <div key={rIdx} className="space-y-0.5 pb-1 border-b border-rose-200/60 last:border-b-0 last:pb-0">
-                                                <div className="flex justify-between text-slate-800 font-bold">
-                                                  <span>{r.rawName}:</span>
-                                                  <span>{r.ratio}x ratio</span>
-                                                </div>
-                                                <div className="flex justify-between text-[11px]">
-                                                  <span>Consumption:</span>
-                                                  <strong className="text-slate-900">{r.rawUnits.toFixed(1)} u/d</strong>
-                                                </div>
-                                                <div className="flex justify-between text-[11px]">
-                                                  <span>Spot Price:</span>
-                                                  <strong className="text-rose-700">@{r.rawPrice.toFixed(3)} BTC</strong>
-                                                </div>
-                                                <div className="flex justify-between text-[11px]">
-                                                  <span>Unit Raw Burden:</span>
-                                                  <strong className="text-rose-700">{r.unitCost.toFixed(3)} BTC/u</strong>
-                                                </div>
-                                              </div>
-                                            ))}
-                                            <div className="flex justify-between pt-1 border-t border-rose-200 text-slate-900 font-bold">
-                                              <span>Total Raw Outflow:</span>
-                                              <strong className="text-red-600 font-black">-{rawCost.toFixed(2)} BTC/d</strong>
-                                            </div>
-                                          </div>
-                                        )}
-                                      </div>
-
-                                      {/* Pillar 3: Salaries & Payroll Calculation */}
-                                      <div className="bg-slate-50 p-3.5 border border-slate-200/80 rounded-xl space-y-2 font-mono text-xs">
-                                        <div className="text-[11px] font-bold text-slate-700 uppercase flex items-center justify-between">
-                                          <span>3. Labor & Salaries</span>
-                                          <span className="text-slate-400 font-normal">Payroll</span>
-                                        </div>
-                                        <div className="space-y-1 text-slate-600">
-                                          <div className="flex justify-between">
-                                            <span>Hired Line Workers:</span>
-                                            <strong className="text-slate-900 font-bold">{workersCount} employees</strong>
-                                          </div>
-                                          <div className="flex justify-between">
-                                            <span>Manager Contract:</span>
-                                            <strong className="text-slate-900 font-bold">{c.hasManager ? `Lv.${c.manager?.managementLevel || 1}` : 'None'}</strong>
-                                          </div>
-                                          <div className="flex justify-between pt-1 border-t border-slate-200 text-slate-900 font-bold">
-                                            <span>Daily Salaries Paid:</span>
-                                            <strong className="text-red-600 font-black">-{sal.toFixed(2)} BTC/d</strong>
-                                          </div>
-                                        </div>
-                                      </div>
-
-                                      {/* Pillar 4: Value-Add & Net Profit Math */}
-                                      <div className="bg-blue-50/60 p-3.5 border border-blue-200/80 rounded-xl space-y-2 font-mono text-xs">
-                                        <div className="text-[11px] font-bold text-blue-900 uppercase flex items-center justify-between">
-                                          <span>4. Net Operating Profit</span>
-                                          <span className="text-blue-700 font-normal">Bottom Line</span>
-                                        </div>
-                                        <div className="space-y-1 text-slate-600">
-                                          <div className="flex justify-between">
-                                            <span>Value-Add Margin:</span>
-                                            <strong className="text-blue-900 font-bold">+{(rev - rawCost).toFixed(2)} BTC/d</strong>
-                                          </div>
-                                          <div className="flex justify-between">
-                                            <span>Net Operating Margin:</span>
-                                            <strong className={`font-bold ${margin >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{margin.toFixed(1)}%</strong>
-                                          </div>
-                                          <div className="flex justify-between pt-1 border-t border-blue-200 text-slate-900 font-bold">
-                                            <span>Net Daily Profit:</span>
-                                            <strong className={`font-black text-sm ${net >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-                                              {net >= 0 ? '+' : ''}{net.toFixed(2)} BTC/d
-                                            </strong>
-                                          </div>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-black text-slate-900">
-                        <td className="py-3 px-4" colSpan={3}>
-                          TOTAL BASE DAILY PROFIT
-                        </td>
-                        <td className={`py-3 px-3 text-right font-bold ${
-                          marketOverview.totalBaseGrossRevenue > 0 ? 'text-emerald-600' : marketOverview.totalBaseGrossRevenue < 0 ? 'text-red-600' : 'text-blue-600'
-                        }`}>
-                          {marketOverview.totalBaseGrossRevenue > 0 ? `+${marketOverview.totalBaseGrossRevenue.toFixed(1)}` : '0.0'}
-                        </td>
-                        <td className={`py-3 px-3 text-right font-bold ${marketOverview.totalBaseRawExpense > 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                          {marketOverview.totalBaseRawExpense > 0 ? `-${marketOverview.totalBaseRawExpense.toFixed(1)}` : '0.0'}
-                        </td>
-                        <td className={`py-3 px-3 text-right font-bold ${marketOverview.totalBaseLaborExpense > 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                          {marketOverview.totalBaseLaborExpense > 0 ? `-${marketOverview.totalBaseLaborExpense.toFixed(1)}` : '0.0'}
-                        </td>
-                        <td className="py-3 px-3 text-center text-slate-800 font-bold">
-                          {activeWorkers.length + activeManagers.length}
-                        </td>
-                        <td className={`py-3 px-3 text-right text-sm font-black ${
-                          marketOverview.baseDailyProfit > 0 ? 'text-emerald-700' : marketOverview.baseDailyProfit < 0 ? 'text-red-600' : 'text-blue-600'
-                        }`}>
-                          {marketOverview.baseDailyProfit >= 0 ? '+' : ''}{marketOverview.baseDailyProfit.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-                        </td>
-                        <td className={`py-3 px-4 text-right font-bold ${
-                          marketOverview.baseNetMarginPct > 0 ? 'text-emerald-700' : marketOverview.baseNetMarginPct < 0 ? 'text-red-600' : 'text-blue-600'
-                        }`}>
-                          {marketOverview.baseNetMarginPct.toFixed(1)}%
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+              {/* Profit tables removed: only the four cards are shown */}
               </div>
-
-              {/* Dedicated Manufacturing Raw Material Cost Calculations Ledger */}
-              {rawCostsBreakdown.items.length > 0 && (
-                <div className="bg-white border border-slate-200 overflow-hidden">
-                  <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                    <span className="text-xs font-bold font-mono text-slate-700 uppercase">
-                      Manufacturing Raw Material Input Calculations & Cost Share
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500">
-                      Formula: Finished Units × Input Ratio = Raw Units Needed • Raw Units × Spot Price = Daily Raw Expense
-                    </span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                          <th className="py-2.5 px-4 font-bold">Facility</th>
-                          <th className="py-2.5 px-3 font-bold">Commodity</th>
-                          <th className="py-2.5 px-3 font-bold text-right">Daily Output</th>
-                          <th className="py-2.5 px-3 font-bold">Raw Input</th>
-                          <th className="py-2.5 px-3 font-bold text-center">Recipe Ratio</th>
-                          <th className="py-2.5 px-3 font-bold text-right">Raw Units Needed</th>
-                          <th className="py-2.5 px-3 font-bold text-right">Raw Spot Price</th>
-                          <th className="py-2.5 px-3 font-bold text-right">Raw Cost / Finished Unit</th>
-                          <th className="py-2.5 px-3 font-bold text-right">Daily Raw Expense</th>
-                          <th className="py-2.5 px-4 font-bold text-right">Cost Share %</th>
-                        </tr>
-                      </thead>
-                      <tbody className="font-mono">
-                        {rawCostsBreakdown.items.map((item, idx) => {
-                          const costShare = rawCostsBreakdown.totalDailyExpense > 0 
-                            ? (item.dailyRawCost / rawCostsBreakdown.totalDailyExpense) * 100 
-                            : 0;
-                          const unitRawCost = item.qtyPerUnit * item.rawPrice;
-                          return (
-                            <tr key={`raw-calc-${item.companyId}-${idx}`} className={`transition-colors ${item.theme.rowGradient}`}>
-                              <td className="py-2.5 px-4 font-bold text-slate-900 font-sans">
-                                {item.companyName}
-                              </td>
-                              <td className="py-2.5 px-3 capitalize">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${item.theme.pillTag}`}>
-                                  {item.outputName}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-black text-slate-800">
-                                {item.unitsProduced.toFixed(1)} u/d
-                              </td>
-                              <td className="py-2.5 px-3 font-semibold text-slate-800 capitalize font-sans">
-                                {item.rawName}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-bold text-slate-600">
-                                {item.qtyPerUnit}x
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-bold text-blue-900">
-                                {item.rawUnitsNeeded.toFixed(1)} u/d
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-mono text-slate-700">
-                                {item.rawPrice.toFixed(3)} BTC
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-bold text-slate-800">
-                                {unitRawCost.toFixed(3)} BTC/u
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-black text-red-500">
-                                -{item.dailyRawCost.toFixed(2)} BTC
-                              </td>
-                              <td className="py-2.5 px-4 text-right font-bold text-slate-700">
-                                {costShare.toFixed(1)}%
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                      <tfoot>
-                        <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-black text-slate-900">
-                          <td className="py-3 px-4" colSpan={5}>
-                            TOTAL MANUFACTURING RAW MATERIAL EXPENSE
-                          </td>
-                          <td className="py-3 px-3 text-right text-blue-900">
-                            {rawCostsBreakdown.totalRawUnits.toFixed(1)} u/d
-                          </td>
-                          <td className="py-3 px-3 text-right text-slate-400">-</td>
-                          <td className="py-3 px-3 text-right text-slate-400">-</td>
-                          <td className="py-3 px-3 text-right text-red-500 text-sm">
-                            -{rawCostsBreakdown.totalDailyExpense.toFixed(2)} BTC
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            100.0%
-                          </td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+            )}
 
           {/* 6. BASE PRODUCTION BREAKDOWN */}
           {activeMetric === 'production' && (
             <div className="space-y-4">
-              <div className="bg-white p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">
-                    Total Base Daily Production
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black font-mono text-slate-900">
-                    {marketOverview.totalBaseDailyUnits.toFixed(1)}
-                    <span className="text-xs font-normal text-slate-500 ml-1.5">units/day</span>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Total Base Daily Production</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{marketOverview.totalBaseDailyUnits.toFixed(1)} units/day</div>
                 </div>
-                <div className="flex items-center gap-4 text-xs font-mono">
-                  <div className="bg-slate-50 p-2 border border-slate-200">
-                    <div className="text-[10px] text-slate-500 uppercase">Raw Output</div>
-                    <div className="font-extrabold text-amber-800">{marketOverview.totalRawBaseUnits.toFixed(1)} units</div>
-                  </div>
-                  <div className="bg-slate-50 p-2 border border-slate-200">
-                    <div className="text-[10px] text-slate-500 uppercase">Finished Goods</div>
-                    <div className="font-extrabold text-blue-800">{marketOverview.totalFinishedBaseUnits.toFixed(1)} units</div>
-                  </div>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Raw Output</div>
+                  <div className="text-2xl font-black font-mono text-amber-800 mt-1">{marketOverview.totalRawBaseUnits.toFixed(1)} units</div>
                 </div>
-              </div>
-
-              <div className="bg-white border border-slate-200 overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold font-mono text-slate-700 uppercase">
-                    Physical Output Per Facility
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Units = Effective PP / Recipe PP
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                        <th className="py-2.5 px-4 font-bold">Company</th>
-                        <th className="py-2.5 px-3 font-bold">Commodity</th>
-                        <th className="py-2.5 px-3 font-bold text-center">Recipe PP</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Base PP/Day</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Daily Units Produced/Day</th>
-                        <th className="py-2.5 px-4 font-bold text-right">Output Share</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono">
-                      {companies.map(c => {
-                        const theme = getCompanyTheme(c);
-                        const disabled = isCompanyDisabled(c);
-                        const recipePp = c.recipe?.pp || 1;
-                        const basePp = c.companyBaseDailyPp || 0;
-                        const units = c.baseUnits || 0;
-                        // Operational output share excludes disabled facilities
-                        const sharePct = !disabled && marketOverview.totalBaseDailyUnits > 0 ? (units / marketOverview.totalBaseDailyUnits) * 100 : 0;
-                        return (
-                          <tr key={c.id || c._id} className={`transition-colors ${disabled ? 'opacity-60 saturate-40 bg-slate-100/90 text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]' : theme.rowGradient}`}>
-                            <td className="py-2.5 px-4 font-bold text-slate-900 font-sans">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {disabled && <span className="text-xs shrink-0 select-none" title="Company Disabled">💔</span>}
-                                <span>{c.name}</span>
-                                {disabled && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
-                                    <span>💔</span>
-                                    <span>Disabled</span>
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${theme.pillTag}`}>
-                                {c.recipe?.name || c.itemCode}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-center text-slate-600">
-                              {recipePp} PP
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-800">
-                              {disabled ? '0.0' : basePp.toFixed(1)}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-black text-slate-900">
-                              {disabled ? '0.0' : units.toFixed(1)}
-                            </td>
-                            <td className="py-2.5 px-4 text-right font-bold text-slate-800">
-                              {disabled ? (
-                                <span className="text-slate-400 font-mono text-[11px]" title="Disabled company excluded from operational output share">0.0%</span>
-                              ) : (
-                                `${sharePct.toFixed(1)}%`
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-black text-slate-900">
-                        <td className="py-3 px-4" colSpan={4}>
-                          TOTAL BASE DAILY PRODUCTION
-                        </td>
-                        <td className="py-3 px-3 text-right text-slate-900 text-sm">
-                          {marketOverview.totalBaseDailyUnits.toFixed(1)}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          100.0%
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Finished Goods</div>
+                  <div className="text-2xl font-black font-mono text-blue-800 mt-1">{marketOverview.totalFinishedBaseUnits.toFixed(1)} units</div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* 7. TOTAL ENTERPRISE PP BREAKDOWN (Clean White & Slate Layout matching Screenshot 2) */}
+          {/* 7. TOTAL ENTERPRISE PP BREAKDOWN */}
           {activeMetric === 'pp' && (
             <div className="space-y-4">
-              <div className="bg-white p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">
-                    Total Enterprise Production Points (PP)
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black font-mono text-slate-900">
-                    {marketOverview.totalInclusiveBasePp.toFixed(1)}
-                    <span className="text-xs font-normal text-slate-500 ml-1.5">PP/day</span>
-                  </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Enterprise Production</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{marketOverview.totalInclusiveBasePp.toFixed(1)} PP/day</div>
                 </div>
-                <div className="flex items-center gap-4 text-xs font-mono">
-                  <div className="bg-slate-50 p-2.5 border border-slate-200">
-                    <div className="text-[10px] text-slate-500 uppercase">Base Operations</div>
-                    <div className="font-extrabold text-slate-900">{marketOverview.totalCompanyBasePp.toFixed(1)} PP</div>
-                  </div>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Base Operations</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{marketOverview.totalCompanyBasePp.toFixed(1)} PP/day</div>
                 </div>
-              </div>
-
-              {/* 1. Automated Engine PP Generation */}
-              <div className="bg-white border border-slate-200 overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold font-mono text-slate-700 uppercase">
-                    1. Automated Engine PP Generation
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Continuous 24h factory operation
-                  </span>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Bonus Multiplier</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{(() => {
+                    const vals = companies.filter(c=>!isCompanyDisabled(c)).map(c=>c.bonusMultiplier||1.0);
+                    const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 1.0;
+                    return avg.toFixed(2) + 'x';
+                  })()}</div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                        <th className="py-2.5 px-4 font-bold">Company</th>
-                        <th className="py-2.5 px-3 font-bold text-center">Engine Level</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Base PP / Hour</th>
-                        <th className="py-2.5 px-3 font-bold text-right">24h Base Engine PP</th>
-                        <th className="py-2.5 px-4 font-bold text-right">Effective Daily Engine PP</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono">
-                      {companies.map(c => {
-                        const theme = getCompanyTheme(c);
-                        const disabled = isCompanyDisabled(c);
-                        const pph = disabled ? 0 : (c.engineTier?.ppPerHour || c.engineLevel || 1);
-                        const base24h = disabled ? 0 : (pph * 24);
-                        const eff24h = disabled ? 0 : (c.engineProducedDailyPp || (base24h * (c.bonusMultiplier || 1.0)));
-                        return (
-                          <tr key={`engine-${c.id || c._id}`} className={`transition-colors ${disabled ? 'opacity-60 saturate-40 bg-slate-100/90 text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]' : theme.rowGradient}`}>
-                            <td className="py-2.5 px-4 font-bold text-slate-900 font-sans">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${theme.pillTag}`}>
-                                  {c.recipe?.name || c.itemCode}
-                                </span>
-                                {disabled && <span className="text-xs shrink-0 select-none" title="Company Disabled">💔</span>}
-                                <span>{c.name}</span>
-                                {disabled && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
-                                    <span>💔</span>
-                                    <span>Disabled</span>
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-center text-slate-700">Lv.{c.engineLevel || 1}</td>
-                            <td className="py-2.5 px-3 text-right text-slate-700">{pph} PP/h</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-800">{base24h.toFixed(1)} PP</td>
-                            <td className="py-2.5 px-4 text-right font-black text-slate-900">{eff24h.toFixed(1)} PP</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-bold text-slate-900">
-                        <td className="py-3 px-4" colSpan={3}>Automated Engines Subtotal</td>
-                        <td className="py-3 px-3 text-right">{companies.filter(c => !isCompanyDisabled(c)).reduce((s, c) => s + (c.engineBaseDailyPp || ((c.engineTier?.ppPerHour || 1) * 24)), 0).toFixed(1)} PP</td>
-                        <td className="py-3 px-4 text-right text-slate-900 font-black">{companies.filter(c => !isCompanyDisabled(c)).reduce((s, c) => s + (c.engineProducedDailyPp || 0), 0).toFixed(1)} PP</td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Engine PP</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{companies.filter(c=>!isCompanyDisabled(c)).reduce((s,c)=>s+(c.engineProducedDailyPp||0),0).toFixed(1)} PP/day</div>
                 </div>
-              </div>
-
-              {/* 2. Hired Workforce PP Generation */}
-              <div className="bg-white border border-slate-200 overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold font-mono text-slate-700 uppercase">
-                    2. Hired Workforce PP Generation ({activeWorkers.length} Active Employees)
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    24h stamina capacity work sessions
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                        <th className="py-2.5 px-4 font-bold">Company</th>
-                        <th className="py-2.5 px-3 font-bold text-center">Workers</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Base Labor PP / Day</th>
-                        <th className="py-2.5 px-4 font-bold text-right">Produced Labor PP / Day</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono">
-                      {companies.map(c => {
-                        const count = (c.workersList || c.workers || []).length;
-                        const disabled = isCompanyDisabled(c);
-                        const baseLabor = disabled ? 0 : (c.workersBaseDailyPp || 0);
-                        const prodLabor = disabled ? 0 : (c.workersProducedDailyPp || 0);
-                        const theme = getCompanyTheme(c);
-                        return (
-                          <tr key={`labor-${c.id || c._id}`} className={`transition-colors ${disabled ? 'opacity-60 saturate-40 bg-slate-100/90 text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]' : theme.rowGradient}`}>
-                            <td className="py-2.5 px-4 font-bold text-slate-900 font-sans">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${theme.pillTag}`}>
-                                  {c.recipe?.name || c.itemCode}
-                                </span>
-                                {disabled && <span className="text-xs shrink-0 select-none" title="Company Disabled">💔</span>}
-                                <span>{c.name}</span>
-                                {disabled && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
-                                    <span>💔</span>
-                                    <span>Disabled</span>
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-center text-slate-700 font-bold">{count} workers</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-800">{baseLabor.toFixed(1)} PP</td>
-                            <td className="py-2.5 px-4 text-right font-black text-slate-900">{prodLabor.toFixed(1)} PP</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-bold text-slate-900">
-                        <td className="py-3 px-4" colSpan={2}>Hired Labor Subtotal ({activeWorkers.length} active workers)</td>
-                        <td className="py-3 px-3 text-right">{companies.filter(c => !isCompanyDisabled(c)).reduce((s, c) => s + (c.workersBaseDailyPp || 0), 0).toFixed(1)} PP</td>
-                        <td className="py-3 px-4 text-right text-slate-900 font-black">{companies.filter(c => !isCompanyDisabled(c)).reduce((s, c) => s + (c.workersProducedDailyPp || 0), 0).toFixed(1)} PP</td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                <div className="bg-white p-4 border border-slate-200">
+                  <div className="text-[11px] font-mono font-bold uppercase text-slate-500">Labor PP</div>
+                  <div className="text-2xl font-black font-mono text-slate-900 mt-1">{companies.filter(c=>!isCompanyDisabled(c)).reduce((s,c)=>s+(c.workersProducedDailyPp||0),0).toFixed(1)} PP/day</div>
                 </div>
               </div>
             </div>
@@ -2712,141 +1771,41 @@ export default function MetricBreakdownModal({
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold font-mono text-slate-700 uppercase">
-                    Staff Assignment Per Company ({companies.length} Facilities)
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Hired employee allocation and cost per PP
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600">
-                        <th className="py-2.5 px-4 font-bold">Company</th>
-                        <th className="py-2.5 px-3 font-bold text-center">Hired Count</th>
-                        <th className="py-2.5 px-3 font-bold">Assigned Employees</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Daily Labor PP</th>
-                        <th className="py-2.5 px-3 font-bold text-right">Daily Salaries</th>
-                        <th className="py-2.5 px-4 font-bold text-right">Avg Cost / PP</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono">
-                      {companies.map(c => {
-                        const workers = c.workersList || c.workers || [];
-                        const count = workers.length;
-                        const disabled = isCompanyDisabled(c);
-                        const dailyPp = disabled ? 0 : (c.workersProducedDailyPp || c.workersBaseDailyPp || 0);
-                        const dailyWage = disabled ? 0 : (c.dailyLaborExpense || 0);
-                        const costPerPp = (!disabled && dailyPp > 0) ? (dailyWage / dailyPp) : 0;
-                        const theme = getCompanyTheme(c);
-                        return (
-                          <tr key={c.id || c._id} className={`transition-colors ${disabled ? 'opacity-60 saturate-40 bg-slate-100/90 text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]' : theme.rowGradient}`}>
-                            <td className="py-2.5 px-4 font-bold text-slate-900 font-sans">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold shadow-xs ${theme.pillTag}`}>
-                                  {c.recipe?.name || c.itemCode}
-                                </span>
-                                {disabled && <span className="text-xs shrink-0 select-none" title="Company Disabled">💔</span>}
-                                <span>{c.name}</span>
-                                {disabled && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-200 border border-slate-300 text-slate-800 text-[9px] font-mono font-bold uppercase rounded shrink-0 shadow-2xs" title="Company Disabled">
-                                    <span>💔</span>
-                                    <span>Disabled</span>
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
-                              <span className={`px-2 py-0.5 text-[10px] font-mono font-bold rounded ${count > 0 ? theme.badgeBg : 'bg-slate-100 text-slate-500'}`}>
-                                {count} emps
-                              </span>
-                              {c.hasManager && (
-                                <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 font-bold text-[9px] block mt-1 rounded" title={`Manager Lv.${c.manager?.managementLevel || 1}`}>
-                                  Mgr Lv.{c.manager?.managementLevel || 1}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 font-sans">
-                              {count > 0 ? (
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  {workers.map((w, wIdx) => {
-                                    const fullWorker = allWorkers.find(aw => (aw.id && aw.id === w.id) || aw.username === w.username)
-                                      || { ...w, companyName: c.name, companyItemCode: c.itemCode, companyTotalBonusPct: c.totalBonusPct, recipe: c.recipe, spotPrice: c.spotPrice };
-                                    const isFemale = fullWorker.gender === 'female';
-                                    return (
-                                      <button 
-                                        key={w.id || wIdx}
-                                        type="button"
-                                        onClick={() => setInspectedWorker(fullWorker)}
-                                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer rounded border ${theme.badgeBg} hover:opacity-85 shadow-xs`}
-                                        title="Click to view detailed employee skills & salary math audit"
-                                      >
-                                        <Bot className={`w-3.5 h-3.5 ${isFemale ? 'text-pink-500' : 'text-blue-500'}`} />
-                                        <span>{w.username}</span>
-                                        <span className="text-[9px] opacity-60">↗</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              ) : (
-                                <span className="text-slate-400 italic text-[11px]">No hired employees assigned</span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-800">
-                              {dailyPp > 0 ? `${dailyPp.toFixed(1)} PP` : '0.0 PP'}
-                            </td>
-                            <td className={`py-2.5 px-3 text-right font-bold ${dailyWage > 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                              {dailyWage > 0 ? `-${dailyWage.toFixed(2)} BTC` : '0.00 BTC'}
-                            </td>
-                            <td className="py-2.5 px-4 text-right text-slate-600 font-bold">
-                              {costPerPp > 0 ? `${costPerPp.toFixed(3)} BTC` : '-'}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-300 bg-slate-50 font-mono font-black text-slate-900">
-                        <td className="py-3 px-4">
-                          WORKFORCE DEPLOYMENT TOTALS
-                        </td>
-                        <td className="py-3 px-3 text-center text-emerald-800">
-                          {marketOverview.totalWorkers} / {maxHiringSlots} slots
-                        </td>
-                        <td className="py-3 px-3 font-sans font-bold text-slate-600">
-                          {activeWorkers.length} active employee contracts across {companies.filter(c => !isCompanyDisabled(c)).length} active facilities
-                        </td>
-                        <td className="py-3 px-3 text-right text-slate-900">
-                          {companies.filter(c => !isCompanyDisabled(c)).reduce((s, c) => s + (c.workersProducedDailyPp || c.workersBaseDailyPp || 0), 0).toFixed(1)} PP
-                        </td>
-                        <td className="py-3 px-3 text-right text-red-500 text-sm">
-                          -{marketOverview.totalBaseLaborExpense.toFixed(2)} BTC
-                        </td>
-                        <td className="py-3 px-4 text-right text-slate-900">
-                          {(marketOverview.totalBaseLaborExpense / (companies.filter(c => !isCompanyDisabled(c)).reduce((s, c) => s + (c.workersProducedDailyPp || c.workersBaseDailyPp || 0), 0) || 1)).toFixed(3)} BTC
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                {(() => {
+                  const ws = allWorkers || [];
+                  const ages = ws.map(w => w.age).filter(Boolean);
+                  const wages = ws.map(w => w.dailyWage || (w.hourlyWage || 0) * 24).filter(v => v > 0);
+                  const pps = ws.map(w => w.dailyOutputPp || 0).filter(v => v > 0);
+                  const earnings = ws.map(w => w.dailyProfit || 0);
+                  const happiness = ws.map(w => w.happiness).filter(v => typeof v === 'number');
+                  const luck = ws.map(w => w.luck).filter(v => typeof v === 'number');
+                  const avg = (arr) => arr.length ? (arr.reduce((a,b)=>a+b,0)/arr.length) : 0;
+                  const cards = [
+                    { label: 'Workforce Total Slots', value: `${marketOverview.totalWorkers} / ${maxHiringSlots}` },
+                    { label: 'Management Skill', value: `Level ${managementLevel}` },
+                    { label: 'Available Slots', value: Math.max(0, maxHiringSlots - marketOverview.totalWorkers) },
+                    { label: 'Average Age', value: avg(ages).toFixed(1) },
+                    { label: 'Average Wages (BTC/day)', value: avg(wages).toFixed(2), color: 'text-emerald-500' },
+                    { label: 'Average PP (per day)', value: avg(pps).toFixed(1) },
+                    { label: 'Average Earnings to Employer (BTC/day)', value: avg(earnings).toFixed(2), color: 'text-emerald-500' },
+                    { label: 'Average Happiness', value: avg(happiness).toFixed(1) },
+                    { label: 'Average Luck', value: avg(luck).toFixed(1) },
+                  ];
+                  return cards.map((c, i) => (
+                    <div key={i} className="bg-white p-3 border border-slate-200">
+                      <div className="text-[10px] font-mono font-bold uppercase text-slate-500">{c.label}</div>
+                      <div className={`text-lg font-black font-mono mt-1 ${c.color || 'text-slate-900'}`}>{c.value}</div>
+                    </div>
+                  ));
+                })()}
               </div>
-            </div>
+              </div>
           )}
 
         </div>
 
-        {/* Modal Footer */}
-        <div className="p-3 sm:p-4 bg-white border-t border-slate-200 flex items-center justify-end text-xs text-slate-500 font-mono">
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold transition-colors cursor-pointer rounded-lg shadow-xs"
-          >
-            Close Breakdown
-          </button>
-        </div>
+
 
       </div>
 
