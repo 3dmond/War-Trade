@@ -36,6 +36,7 @@ import {
 import { RECIPES } from '../../data/gameData';
 import { generateCandleData, prependHistoricalCandles } from '../../data/marketMath';
 import { api } from '../../services/wareraApi';
+import { saveRoute } from '../../services/routeStore';
 import ChartDrawingsOverlay from './ChartDrawingsOverlay';
 import ItemIcon from '../common/ItemIcon';
 import ChartSettingsModal from './ChartSettingsModal';
@@ -48,6 +49,11 @@ export default function WarEraTerminal({ prices = {}, vwapPrices = {}, orderBook
       setSelectedItemCode(initialItemCode);
     }
   }, [initialItemCode]);
+
+  // Remember the open item, so a reload keeps the same market page.
+  useEffect(() => {
+    saveRoute({ terminalItemCode: selectedItemCode });
+  }, [selectedItemCode]);
 
   const [chartType, setChartType] = useState('candle'); // 'candle' | 'line'
   const [timeframe, setTimeframe] = useState('1M'); // Default: 1 minute chart

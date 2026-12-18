@@ -42,6 +42,7 @@ import PortfolioCompare from './PortfolioCompare';
 import WorkersSection from './WorkersSection';
 import CompanyDetails from './CompanyDetails';
 import { getCompanyTheme } from '../../data/companyThemes';
+import { readRoute, saveRoute } from '../../services/routeStore';
 import CountryFlagBadge from '../common/CountryFlagBadge';
 
 import { resolveCountry, getCountryFlag, getCountryName } from '../../data/wareraCountries';
@@ -530,12 +531,25 @@ export default function CompanyPortfolio({
   const ownerMgmtLevel = ownerMgmtSkill?.level ?? 0;
   const ownerMgmtBonusPct = (ownerMgmtSkill?.value || (ownerMgmtLevel > 0 ? ownerMgmtLevel + 1 : 0)) * 2;
 
+  // Restore the portfolio view from the browser history entry, or from the
+  // saved route when the entry has no view data (for example after a reload).
+  const [initialRoute] = useState(() => {
+    const historyState = window.history.state || {};
+    const saved = readRoute();
+    return historyState.warEraView ? historyState : saved;
+  });
+
+  // An external company on a saved details page is loaded again by the
+  // focusCompanyId flow, so the saved view opens only when the company is here.
+  const hasInitialCompany = !initialRoute.companyId || userCompanies.some(
+    (c) => c._id === initialRoute.companyId || c.id === initialRoute.companyId
+  );
+
   // Active selected company ID - initialized to real company if present, or
   // the company from the history entry that opened this page.
   const [selectedCompanyId, setSelectedCompanyId] = useState(() => {
-    const historyState = window.history.state || {};
-    if (historyState.warEraView === 'details' && historyState.companyId) {
-      return historyState.companyId;
+    if (initialRoute.warEraView === 'details' && initialRoute.companyId && hasInitialCompany) {
+      return initialRoute.companyId;
     }
     return userCompanies?.[0]?._id || userCompanies?.[0]?.id || 'c1';
   });
@@ -546,9 +560,9 @@ export default function CompanyPortfolio({
   const [insourceOverrides, setInsourceOverrides] = useState({});
 
   // Portfolio View Mode: 'listing' (Stock Exchange homepage) | 'details' (Company deep-dive)
-  const [viewMode, setViewMode] = useState(() => (window.history.state?.warEraView === 'details' ? 'details' : 'listing'));
+  const [viewMode, setViewMode] = useState(() => (initialRoute.warEraView === 'details' && hasInitialCompany ? 'details' : 'listing'));
   // Portfolio section: 'companies' (the portfolio itself) | 'compare' (citizen comparison)
-  const [section, setSection] = useState(() => (window.history.state?.warEraView === 'section' ? window.history.state.section : 'companies'));
+  const [section, setSection] = useState(() => (initialRoute.warEraView === 'section' ? initialRoute.section : 'companies'));
   // A company that belongs to another player, opened from a link on another page.
   const [focusLoading, setFocusLoading] = useState(false);
   const [focusError, setFocusError] = useState('');
@@ -591,6 +605,15 @@ export default function CompanyPortfolio({
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  // Keep the saved portfolio route current, so a reload opens the same view.
+  useEffect(() => {
+    saveRoute({
+      warEraView: viewMode === 'details' ? 'details' : (section === 'companies' ? 'listing' : 'section'),
+      section,
+      companyId: viewMode === 'details' ? selectedCompanyId : null
+    });
+  }, [viewMode, section, selectedCompanyId]);
 
   // Always scroll to top of page when opening or switching company details
   useEffect(() => {

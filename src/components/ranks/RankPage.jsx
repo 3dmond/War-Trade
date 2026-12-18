@@ -24,6 +24,7 @@ import { useCountryNetWorth } from '../../services/netWorthStore';
 import { getCountryFlag } from '../../data/wareraCountries';
 import { WARERA_COUNTRIES } from '../../data/wareraCountriesData';
 import { RECIPES } from '../../data/gameData';
+import { readRoute, saveRoute } from '../../services/routeStore';
 
 // The wealth parts a citizen can be ranked by. Total is the whole net worth:
 // companies + items + weapons + equipments + money.
@@ -185,14 +186,17 @@ function EmptyState({ text }) {
 
 export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   const [countries, setCountries] = useState([]);
-  const [countryId, setCountryId] = useState(null);
-  const [boardId, setBoardId] = useState('playerNetWorth');
+  const [countryId, setCountryId] = useState(() => readRoute().rankCountryId || null);
+  const [boardId, setBoardId] = useState(() => {
+    const saved = readRoute().rankBoardId;
+    return BOARDS.some((b) => b.id === saved) ? saved : 'playerNetWorth';
+  });
   // Which part of net worth the citizen board ranks by.
-  const [netMetric, setNetMetric] = useState('total');
+  const [netMetric, setNetMetric] = useState(() => readRoute().rankNetMetric || 'total');
   // Company board range: 'all' is the full ranking; numbers are top slices.
-  const [companyRange, setCompanyRange] = useState('all');
+  const [companyRange, setCompanyRange] = useState(() => readRoute().rankCompanyRange || 'all');
   // One workers board, two sort filters. The same two columns stay on screen.
-  const [workerMetric, setWorkerMetric] = useState('production');
+  const [workerMetric, setWorkerMetric] = useState(() => readRoute().rankWorkerMetric || 'production');
   const [pageStart, setPageStart] = useState(0);
   const [prevNetRanks, setPrevNetRanks] = useState({});
   const [filters, setFilters] = useState({
@@ -278,6 +282,17 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   useEffect(() => {
     setPageStart(0);
   }, [selectedCountry?.id, board?.id, companyRange]);
+
+  // Remember the open ranks page, so a reload returns to the same board.
+  useEffect(() => {
+    saveRoute({
+      rankBoardId: boardId,
+      rankCountryId: countryId,
+      rankNetMetric: netMetric,
+      rankCompanyRange: companyRange,
+      rankWorkerMetric: workerMetric
+    });
+  }, [boardId, countryId, netMetric, companyRange, workerMetric]);
   const rankings = buildRankings(snapshot, filters, workerMetric);
 
   // Net worth only loads while its board is open, so the normal scan stays light.

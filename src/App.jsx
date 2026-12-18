@@ -8,6 +8,7 @@ import LandingPage from './components/layout/LandingPage';
 import { api, FALLBACK_PRICES } from './services/wareraApi';
 import { isRankScanning } from './services/rankStore';
 import { isIdleVisit } from './services/freshVisit';
+import { readRoute, saveRoute, clearRouteFields } from './services/routeStore';
 import { hasActiveUserLoad, startLoading, stopLoading, trackLoading, useLoadingTasks } from './services/loadingStore';
 import { RECIPES } from './data/gameData';
 
@@ -51,15 +52,26 @@ export default function App() {
     }
   });
 
-  const [activeTab, setActiveTab] = useState('portfolio'); // 'portfolio' | 'terminal'
-  const [terminalItemCode, setTerminalItemCode] = useState('ammo');
+  const [activeTab, setActiveTab] = useState(() => {
+    const saved = readRoute().warEraTab || window.history.state?.warEraTab;
+    return ['portfolio', 'terminal', 'ranks'].includes(saved) ? saved : 'portfolio';
+  }); // 'portfolio' | 'terminal' | 'ranks'
+  const [terminalItemCode, setTerminalItemCode] = useState(() => readRoute().terminalItemCode || 'ammo');
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   // A company opened from another page (such as Ranks) is shown on its own
   // company page inside the portfolio, without changing the loaded player.
-  const [focusCompanyId, setFocusCompanyId] = useState(null);
+  const [focusCompanyId, setFocusCompanyId] = useState(() => {
+    const saved = readRoute();
+    if (saved.focusCompanyId) return saved.focusCompanyId;
+    if (saved.warEraView === 'details' && saved.companyId) return saved.companyId;
+    return null;
+  });
   // Changes when a new player profile loads, so the portfolio starts fresh on
   // its first page (the portfolio listing).
-  const [portfolioKey, setPortfolioKey] = useState(0);
+  const [portfolioKey, setPortfolioKey] = useState(() => {
+    const saved = readRoute().portfolioKey;
+    return typeof saved === 'number' ? saved : 0;
+  });
   const [profileLoad, setProfileLoad] = useState(null);
   const loadingTasks = useLoadingTasks();
   const profileLoadCancelledRef = useRef(false);
@@ -92,8 +104,14 @@ export default function App() {
   // Store the initial profile snapshot in the first history entry.
   useEffect(() => {
     window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
+    saveRoute({ warEraTab: activeTab, terminalItemCode, focusCompanyId, portfolioKey });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the saved route current, so a reload opens the same page.
+  useEffect(() => {
+    saveRoute({ warEraTab: activeTab, terminalItemCode, focusCompanyId, portfolioKey });
+  }, [activeTab, terminalItemCode, focusCompanyId, portfolioKey]);
 
   // Keep one browser history entry per tab, so Back returns to the previous
   // tab instead of leaving the whole site.
@@ -217,6 +235,7 @@ export default function App() {
     }
     if (isNewProfile) {
       beginPortfolioHold();
+      clearRouteFields(['warEraView', 'section', 'companyId']);
       window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
       const newKey = portfolioKey + 1;
       window.history.pushState({ warEraTab: 'portfolio', dossier: newDossier, focusCompanyId: null, portfolioKey: newKey }, '');
