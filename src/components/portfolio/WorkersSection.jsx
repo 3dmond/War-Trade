@@ -113,8 +113,6 @@ const SORT_VALUE = {
   retire: (w) => (typeof w.retireInDays === 'number' ? w.retireInDays : 99999)
 };
 
-const ASC_KEYS = new Set(['name', 'country', 'company', 'retire']);
-
 function statRows(worker) {
   const raw = worker._raw || {};
   const base = raw.base || {};
@@ -239,6 +237,7 @@ function WorkerRows({ rows }) {
 function DistributionModal({ group, onClose, onBase }) {
   const [sortKey, setSortKey] = useState(group.sortKey || 'production');
   const [sortDir, setSortDir] = useState('desc');
+  const [sortTouched, setSortTouched] = useState(false);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -251,9 +250,11 @@ function DistributionModal({ group, onClose, onBase }) {
   }, [onClose]);
 
   const sorted = useMemo(() => {
+    const base = (group.workers || []).slice();
+    if (!sortKey || !sortDir) return base;
     const getValue = SORT_VALUE[sortKey] || SORT_VALUE.production;
     const direction = sortDir === 'desc' ? -1 : 1;
-    return (group.workers || []).slice().sort((a, b) => {
+    return base.sort((a, b) => {
       const av = getValue(a);
       const bv = getValue(b);
       if (typeof av === 'string' || typeof bv === 'string') {
@@ -263,13 +264,27 @@ function DistributionModal({ group, onClose, onBase }) {
     });
   }, [group, sortKey, sortDir]);
 
+  // First click sorts descending, second ascending, third clears. A new column
+  // always starts again at descending.
   const handleSort = (key) => {
-    if (key === sortKey) {
-      setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    if (key !== sortKey) {
+      setSortKey(key);
+      setSortDir('desc');
+      setSortTouched(true);
       return;
     }
-    setSortKey(key);
-    setSortDir(ASC_KEYS.has(key) ? 'asc' : 'desc');
+    if (!sortTouched) {
+      setSortDir('desc');
+      setSortTouched(true);
+      return;
+    }
+    if (sortDir === 'desc') {
+      setSortDir('asc');
+      return;
+    }
+    setSortKey(null);
+    setSortDir(null);
+    setSortTouched(false);
   };
 
   return (
@@ -470,6 +485,7 @@ function WorkerBaseModal({ worker, onClose }) {
 export default function WorkersSection({ companies = [] }) {
   const [sortKey, setSortKey] = useState('profit');
   const [sortDir, setSortDir] = useState('desc');
+  const [sortTouched, setSortTouched] = useState(false);
   const [baseWorker, setBaseWorker] = useState(null);
   const [drill, setDrill] = useState(null);
 
@@ -551,9 +567,11 @@ export default function WorkersSection({ companies = [] }) {
 
   // No filter controls: every worker stays on screen. Column headers sort.
   const visibleRows = useMemo(() => {
+    const base = rows.slice();
+    if (!sortKey || !sortDir) return base;
     const getValue = SORT_VALUE[sortKey] || SORT_VALUE.profit;
     const direction = sortDir === 'desc' ? -1 : 1;
-    return rows.slice().sort((a, b) => {
+    return base.sort((a, b) => {
       // Disabled companies always sit below the active ones.
       if (a.disabled !== b.disabled) return a.disabled ? 1 : -1;
       const av = getValue(a);
@@ -576,13 +594,27 @@ export default function WorkersSection({ companies = [] }) {
     };
   }, [rows]);
 
+  // First click sorts descending, second ascending, third clears. A new column
+  // always starts again at descending.
   const handleSort = (key) => {
-    if (key === sortKey) {
-      setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    if (key !== sortKey) {
+      setSortKey(key);
+      setSortDir('desc');
+      setSortTouched(true);
       return;
     }
-    setSortKey(key);
-    setSortDir(ASC_KEYS.has(key) ? 'asc' : 'desc');
+    if (!sortTouched) {
+      setSortDir('desc');
+      setSortTouched(true);
+      return;
+    }
+    if (sortDir === 'desc') {
+      setSortDir('asc');
+      return;
+    }
+    setSortKey(null);
+    setSortDir(null);
+    setSortTouched(false);
   };
 
   return (

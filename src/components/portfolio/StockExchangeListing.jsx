@@ -166,7 +166,7 @@ function UserFifaCard({
   );
 }
 
-// Clickable table heading: one click ascends, the next descends, the next clears.
+// Clickable table heading: one click descends, the next ascends, the next clears.
 function SortHeader({ label, sortKey, sort, onSort, className = '', align = 'left' }) {
   const active = sort.key === sortKey;
   const arrow = !active ? '▾' : sort.dir === 'asc' ? '▲' : '▼';
@@ -205,12 +205,13 @@ export default function StockExchangeListing({
   maxHiringSlots = 4
 }) {
   const [activeBreakdownMetric, setActiveBreakdownMetric] = useState(null); // 'valuation' | 'revenue' | 'rawCosts' | 'salaries' | 'profit' | 'production' | 'pp' | 'staff' | null
-  // Column sort: first click ascends, second click descends, third click clears.
+  // Column sort: first click descends, second click ascends, third click clears.
+  // A new column always starts again at descending.
   const [sort, setSort] = useState({ key: null, dir: null });
   const handleSort = (key) => {
     setSort(prev => {
-      if (prev.key !== key) return { key, dir: 'asc' };
-      if (prev.dir === 'asc') return { key, dir: 'desc' };
+      if (prev.key !== key) return { key, dir: 'desc' };
+      if (prev.dir === 'desc') return { key, dir: 'asc' };
       return { key: null, dir: null };
     });
   };

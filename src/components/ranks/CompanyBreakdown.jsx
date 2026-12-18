@@ -383,8 +383,10 @@ function ProductCompaniesModal({ productCode, rows, color, companyName, playerNa
 function LossCompaniesModal({ rows, companyName, playerName, onClose, onOpenCompany, onOpenPlayer }) {
   const [sortKey, setSortKey] = useState('dailyProfit');
   const [sortDir, setSortDir] = useState('asc');
+  const [sortTouched, setSortTouched] = useState(false);
   const list = useMemo(() => (Array.isArray(rows) ? rows : []).filter((c) => (typeof c.dailyProfit === 'number' ? c.dailyProfit : 0) < 0), [rows]);
   const sorted = useMemo(() => {
+    if (!sortKey || !sortDir) return list.slice();
     const dir = sortDir === 'asc' ? 1 : -1;
     return list.slice().sort((a, b) => {
       let av, bv;
@@ -401,9 +403,27 @@ function LossCompaniesModal({ rows, companyName, playerName, onClose, onOpenComp
       return (av - bv) * dir;
     });
   }, [list, sortKey, sortDir, companyName, playerName]);
+  // First click sorts descending, second ascending, third clears. A new column
+  // always starts again at descending.
   const handleSort = (key) => {
-    if (key === sortKey) { setSortDir((d) => (d === 'asc' ? 'desc' : 'asc')); return; }
-    setSortKey(key); setSortDir(key === 'company' || key === 'owner' ? 'asc' : 'desc');
+    if (key !== sortKey) {
+      setSortKey(key);
+      setSortDir('desc');
+      setSortTouched(true);
+      return;
+    }
+    if (!sortTouched) {
+      setSortDir('desc');
+      setSortTouched(true);
+      return;
+    }
+    if (sortDir === 'desc') {
+      setSortDir('asc');
+      return;
+    }
+    setSortKey(null);
+    setSortDir(null);
+    setSortTouched(false);
   };
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
@@ -666,6 +686,7 @@ export default function CompanyBreakdown({
 }) {
   const [sortKey, setSortKey] = useState('totalProfit');
   const [sortDir, setSortDir] = useState('desc');
+  const [sortTouched, setSortTouched] = useState(false);
   const [openProduct, setOpenProduct] = useState(null);
   const [openModal, setOpenModal] = useState(null);
   const [splitTopPct, setSplitTopPct] = useState(20);
@@ -693,22 +714,38 @@ export default function CompanyBreakdown({
   const avgNegShare = avgMaxNeg / avgRange;
 
   // Product grid order follows the chosen column and direction.
-  const sortedProducts = data.products.slice().sort((a, b) => {
-    const av = productSortValue(a, sortKey, companyName);
-    const bv = productSortValue(b, sortKey, companyName);
-    if (typeof av === 'string' || typeof bv === 'string') {
-      return String(av).localeCompare(String(bv)) * (sortDir === 'asc' ? 1 : -1);
-    }
-    return (av - bv) * (sortDir === 'asc' ? 1 : -1);
-  });
+  const sortedProducts = !sortKey || !sortDir
+    ? data.products.slice()
+    : data.products.slice().sort((a, b) => {
+        const av = productSortValue(a, sortKey, companyName);
+        const bv = productSortValue(b, sortKey, companyName);
+        if (typeof av === 'string' || typeof bv === 'string') {
+          return String(av).localeCompare(String(bv)) * (sortDir === 'asc' ? 1 : -1);
+        }
+        return (av - bv) * (sortDir === 'asc' ? 1 : -1);
+      });
 
+  // First click sorts descending, second ascending, third clears. A new column
+  // always starts again at descending.
   const handleSort = (key) => {
-    if (key === sortKey) {
-      setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+    if (key !== sortKey) {
+      setSortKey(key);
+      setSortDir('desc');
+      setSortTouched(true);
       return;
     }
-    setSortKey(key);
-    setSortDir(key === 'product' || key === 'best' ? 'asc' : 'desc');
+    if (!sortTouched) {
+      setSortDir('desc');
+      setSortTouched(true);
+      return;
+    }
+    if (sortDir === 'desc') {
+      setSortDir('asc');
+      return;
+    }
+    setSortKey(null);
+    setSortDir(null);
+    setSortTouched(false);
   };
 
   const profitPie = buildPie(data.products, 'totalProfit', colorFor);

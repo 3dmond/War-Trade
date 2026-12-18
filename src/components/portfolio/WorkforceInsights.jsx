@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { getCountryFlagTheme } from '../../data/countryFlagColors';
 
 // Small helpers for the charts. Numbers stay short, so bars stay readable.
 function short(value, digits = 0) {
@@ -160,22 +161,32 @@ function Columns({ items, tone = 'from-sky-400 to-indigo-500', unit = 'workers',
   );
 }
 
-// Nationalities as compact cells: flag, country code and worker count.
+// Nationalities as compact cells: flag, country name and worker count, with
+// the nation's flag colors as the cell background. Click one for details.
 function NationTable({ items, onPick }) {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1">
-      {items.map((item) => (
-        <button
-          key={item.label}
-          type="button"
-          onClick={() => onPick?.(item)}
-          title={`${item.label}: ${item.count} workers`}
-          className="min-w-0 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50/80 px-2 py-1.5 transition-colors hover:border-amber-300 hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-300/60"
-        >
-          <span className="min-w-0 flex-1 font-sans text-[10px] font-semibold text-slate-700 leading-tight px-0.5 break-words">{item.label}</span>
-          <span className="shrink-0 text-[10px] font-mono font-bold text-slate-500">{item.count}</span>
-        </button>
-      ))}
+    <div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1">
+        {items.map((item) => {
+          const theme = getCountryFlagTheme(item.code);
+          return (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => onPick?.(item)}
+              title={`${item.label}: ${item.count} workers · click for details`}
+              style={{ background: theme.gradient, borderColor: theme.borderColor }}
+              className="relative overflow-hidden min-w-0 flex items-center gap-1.5 rounded-md border px-2 py-1.5 shadow-xs transition-all duration-300 animate-flag-wave hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-300/60 cursor-pointer"
+            >
+              <span className="animate-flag-sheen" />
+              <span className="relative z-10 shrink-0 text-sm leading-none animate-flag-flutter drop-shadow-xs">{item.flag}</span>
+              <span className="relative z-10 min-w-0 flex-1 font-sans text-[10px] font-black uppercase tracking-wide text-[#1a1102] leading-tight truncate drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)]">{item.label}</span>
+              <span className="relative z-10 shrink-0 text-[10px] font-mono font-bold text-[#1a1102]">{item.count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 text-center text-[9px] font-mono text-slate-400">Click a country for details</div>
     </div>
   );
 }
@@ -325,7 +336,7 @@ function Pie({ items, unit = 'workers', onPick }) {
           </button>
         ))}
         <div className="pt-0.5 text-[9px] text-slate-400 min-h-[12px] break-words">
-          {picked ? `${picked.label} · ${picked.count} ${unit}` : 'Hover a slice for details'}
+          {picked ? `${picked.label} · ${picked.count} ${unit}` : 'Click a slice for details'}
         </div>
       </div>
     </div>
