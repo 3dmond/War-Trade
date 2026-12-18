@@ -161,8 +161,8 @@ function Columns({ items, tone = 'from-sky-400 to-indigo-500', unit = 'workers',
   );
 }
 
-// Nationalities as compact cells: flag, country name and worker count, with
-// the nation's flag colors as the cell background. Click one for details.
+// Nationalities as compact cells: static flag colors, flag, country name and
+// worker count. Click a cell for details.
 function NationTable({ items, onPick }) {
   return (
     <div>
@@ -176,12 +176,11 @@ function NationTable({ items, onPick }) {
               onClick={() => onPick?.(item)}
               title={`${item.label}: ${item.count} workers · click for details`}
               style={{ background: theme.gradient, borderColor: theme.borderColor }}
-              className="relative overflow-hidden min-w-0 flex items-center gap-1.5 rounded-md border px-2 py-1.5 shadow-xs transition-all duration-300 animate-flag-wave hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-300/60 cursor-pointer"
+              className="min-w-0 flex items-center gap-1.5 rounded-md border px-2 py-1.5 shadow-xs transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-amber-300/60"
             >
-              <span className="animate-flag-sheen" />
-              <span className="relative z-10 shrink-0 text-sm leading-none animate-flag-flutter drop-shadow-xs">{item.flag}</span>
-              <span className="relative z-10 min-w-0 flex-1 font-sans text-[10px] font-black uppercase tracking-wide text-[#1a1102] leading-tight truncate drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)]">{item.label}</span>
-              <span className="relative z-10 shrink-0 text-[10px] font-mono font-bold text-[#1a1102]">{item.count}</span>
+              <span className="shrink-0 text-sm leading-none">{item.flag}</span>
+              <span className="min-w-0 flex-1 font-sans text-[10px] font-black uppercase tracking-wide text-[#1a1102] leading-tight truncate drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)]">{item.label}</span>
+              <span className="shrink-0 text-[10px] font-mono font-bold text-[#1a1102]">{item.count}</span>
             </button>
           );
         })}
