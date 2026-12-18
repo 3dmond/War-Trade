@@ -381,8 +381,17 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     setPrevNetRanks((prev) => ({ ...prev, [netMetric]: map }));
   }, [scanning, board.type, netMetric]);
   const metricKey = board.type === 'worker' ? workerMetric : (board.metricKey || board.metric);
-  const historyType = board.type;
-  const historyMetric = metricKey;
+  // Revenue and salaries live in the player history bucket.
+  const historyType = board.type === 'companyMoney'
+    ? 'company'
+    : board.type === 'playerMoney'
+      ? 'player'
+      : board.type;
+  const historyMetric = board.type === 'companyMoney'
+    ? (board.metric === 'dailyWage' ? 'salaries' : 'revenue')
+    : board.type === 'playerMoney'
+      ? (board.metric === 'dailySalary' ? 'salaries' : 'revenue')
+      : metricKey;
 
   const allWorkers = snapshot ? filterWorkers(snapshotWorkers(snapshot), filters) : [];
   const nationalityOptions = (() => {
@@ -415,7 +424,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       if (board.type === 'worker') {
         playerIds.add(row.ownerId);
         companyIds.add(row.companyId);
-      } else if (board.type === 'company') {
+      } else if (board.type === 'company' || board.type === 'companyMoney') {
         playerIds.add(row.ownerId);
         companyIds.add(row.id);
       } else {
@@ -1117,6 +1126,112 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                 </table>
               )}
 
+              {board.type === 'playerMoney' && (
+                <table className="ranks-table w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
+                    <tr>
+                      <th className="text-left px-3 py-2.5 w-14">Rank</th>
+                      <th className="text-left px-3 py-2.5">Citizen</th>
+                      <th className="text-right px-3 py-2.5">
+                        {board.metric === 'dailyRevenue' ? 'Revenue / day' : 'Salaries / day'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRows.map((row) => (
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <RankBadge rank={row.rank} />
+                            <RankMove previous={previousRank(row.id)} rank={row.rank} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.id)}
+                            title={`Open ${playerName(row.id)}'s profile`}
+                            className="flex items-center gap-2 text-left min-w-0 group"
+                          >
+                            <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate max-w-[170px] group-hover:text-amber-700 group-hover:underline underline-offset-2">
+                                {playerName(row.id)}
+                              </div>
+                              <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
+                                <Flag code={selectedCountry?.code} />
+                                citizen
+                              </div>
+                            </div>
+                          </button>
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
+                          {money(row[board.metric])}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+
+              {board.type === 'companyMoney' && (
+                <table className="ranks-table w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
+                    <tr>
+                      <th className="text-left px-3 py-2.5 w-14">Rank</th>
+                      <th className="text-left px-3 py-2.5">Company</th>
+                      <th className="text-left px-3 py-2.5">Owner</th>
+                      <th className="text-left px-3 py-2.5">Product</th>
+                      <th className="text-right px-3 py-2.5">Workers</th>
+                      <th className="text-right px-3 py-2.5">
+                        {board.metric === 'dailyValue' ? 'Revenue / day' : 'Salaries / day'}
+                      </th>
+                      <th className="text-right px-3 py-2.5">Profit / day</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRows.map((row) => (
+                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-col items-start gap-0.5">
+                            <RankBadge rank={row.rank} />
+                            <RankMove previous={previousRank(row.id)} rank={row.rank} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 font-bold text-slate-900">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCompanyClick(row.id)}
+                            title={`Open ${companyName(row.id)}`}
+                            className="block max-w-[200px] truncate text-left font-bold text-slate-900 hover:text-amber-700 hover:underline underline-offset-2"
+                          >
+                            {companyName(row.id)}
+                          </button>
+                        </td>
+                        <td className="px-3 py-2 text-slate-700">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlayerClick(row.ownerId)}
+                            title={`Open ${playerName(row.ownerId)}'s profile`}
+                            className="flex items-center gap-1.5 min-w-0 text-left hover:text-amber-700 hover:underline underline-offset-2"
+                          >
+                            <Avatar src={playerAvatar(row.ownerId)} name={playerName(row.ownerId)} size="w-5 h-5" />
+                            <span className="truncate max-w-[140px]">{playerName(row.ownerId)}</span>
+                          </button>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{ITEM_NAMES[row.itemCode] || row.itemCode || '—'}</td>
+                        <td className="px-3 py-2 text-right font-mono">{row.workerCount}</td>
+                        <td className="px-3 py-2 text-right font-mono font-bold text-slate-900">
+                          {money(row[board.metric])}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono font-bold ${moneyTone(row.dailyProfit)}`}>
+                          {money(row.dailyProfit)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
             {rows.length > 30 && (
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-slate-200 bg-slate-50 text-xs">
