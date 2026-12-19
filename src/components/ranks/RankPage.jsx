@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Trophy,
   Zap,
@@ -6,7 +6,10 @@ import {
   Users,
   Building2,
   Wallet,
-  Loader2
+  Loader2,
+  ChevronDown,
+  Check,
+  Globe
 } from 'lucide-react';
 import { api } from '../../services/wareraApi';
 import CompanyBreakdown from './CompanyBreakdown';
@@ -15,19 +18,25 @@ import {
   AGE_PRESETS,
   SEX_OPTIONS,
   buildRankings,
+  buildRankHistory,
   snapshotPlayers,
   filterWorkers,
   snapshotWorkers
 } from '../../services/rankEngine';
-import { ensureNames, useCountryRank } from '../../services/rankStore';
+import { ensureNames, mergeRankStates, useCountriesRank, cancelCountryScan } from '../../services/rankStore';
+import { readRankMeta, writeRankMeta } from '../../services/rankCache';
+import { useWealthRanking } from '../../services/rankingStore';
 import { openUserProfile } from '../../services/userProfileStore';
 import { trackLoading } from '../../services/loadingStore';
 import LoadingToast from '../common/LoadingToast';
-import { useCountryNetWorth } from '../../services/netWorthStore';
+import { useCountriesNetWorth } from '../../services/netWorthStore';
 import { getCountryFlag } from '../../data/wareraCountries';
 import { WARERA_COUNTRIES } from '../../data/wareraCountriesData';
+import CountryMenu from './CountryMenu';
+import { applyCountryToggle } from './countryToggle';
+import { REGIONS, REGION_BY_ID, isContinent, subregionIdsOf, continentOf } from '../../data/countryRegions';
 import { RECIPES } from '../../data/gameData';
-import { readRoute, saveRoute } from '../../services/routeStore';
+
 
 // The wealth parts a citizen can be ranked by. Total is the whole net worth:
 // companies + items + weapons + equipments + money.
@@ -91,6 +100,13 @@ const ITEM_NAMES = RECIPES.reduce((acc, r) => {
   acc[r.id] = r.name;
   return acc;
 }, {});
+
+function pageSizeFor(start) {
+  if (start === 0) return 30;
+  if (start < 50) return 50 - start;
+  if (start < 1000) return 50;
+  return 100;
+}
 
 function money(value) {
   const v = typeof value === 'number' ? value : 0;
@@ -189,19 +205,37 @@ function EmptyState({ text }) {
 
 export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   const [countries, setCountries] = useState([]);
-  const [countryId, setCountryId] = useState(() => readRoute().rankCountryId || null);
-  const [boardId, setBoardId] = useState(() => {
-    const saved = readRoute().rankBoardId;
-    return BOARDS.some((b) => b.id === saved) ? saved : 'playerNetWorth';
-  });
+  const [countryIds, setCountryIds] = useState(null);
+  const [countryMenuOpen, setCountryMenuOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const [countryLimitOpen, setCountryLimitOpen] = useState(false);
+  const countryMenuRef = useRef(null);
+  // A fresh page load always starts from the default local country selection.
+  const [globalMode, setGlobalMode] = useState(false);
+  const [globalSelected, setGlobalSelected] = useState(false);
+  const [regionIds, setRegionIds] = useState([]);
+  const [expandedContinents, setExpandedContinents] = useState(() => new Set());
+  const [globalPanelOpen, setGlobalPanelOpen] = useState(false);
+  const globalPanelRef = useRef(null);
+  const [boardId, setBoardId] = useState('playerNetWorth');
   // Which part of net worth the citizen board ranks by.
-  const [netMetric, setNetMetric] = useState(() => readRoute().rankNetMetric || 'total');
+  const [netMetric, setNetMetric] = useState('total');
   // Company board range: 'all' is the full ranking; numbers are top slices.
-  const [companyRange, setCompanyRange] = useState(() => readRoute().rankCompanyRange || 'all');
+  const [companyRange, setCompanyRange] = useState('all');
   // One workers board, two sort filters. The same two columns stay on screen.
-  const [workerMetric, setWorkerMetric] = useState(() => readRoute().rankWorkerMetric || 'production');
+  const [workerMetric, setWorkerMetric] = useState('production');
   const [pageStart, setPageStart] = useState(0);
   const [prevNetRanks, setPrevNetRanks] = useState({});
+  const [breakdownWealth, setBreakdownWealth] = useState({});
+  const breakdownRequestedRef = useRef(new Set());
+  const netCaptureRef = useRef(new Set());
+  // Previous combined ranks for the current multi-country selection. The
+  // latest completed combined history is kept in the device store, so the next
+  // combined scan compares against it, not against one country's ranks.
+  const [combinedPreviousRanks, setCombinedPreviousRanks] = useState(null);
+  const combinedHistoryRef = useRef(null);
+  const combinedScanningRef = useRef(false);
+  const scanSelectionKeyRef = useRef(null);
   const [filters, setFilters] = useState({
     age: 'all',
     customMin: '',
@@ -245,88 +279,341 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     };
   }, []);
 
-  const selectedCountry = useMemo(() => {
-    if (countries.length === 0) return null;
-    return countries.find((c) => c.id === countryId)
-      || countries.find((c) => c.id === currentUser?.country)
-      || countries[0];
-  }, [countries, countryId, currentUser?.country]);
+  // Local country selection, in the same order as the country list. With no
+  // saved choice, start from the player's own country.
+  const localCountries = useMemo(() => {
+    if (countries.length === 0) return [];
+    const homeId = currentUser?.country;
+    const saved = (countryIds || []).filter((id) => countries.some((c) => c.id === id));
+    const ordered = saved.filter((id) => id !== homeId);
+    if (saved.includes(homeId)) ordered.push(homeId);
+    if (ordered.length > 0) return countries.filter((c) => ordered.includes(c.id));
+    const home = countries.find((c) => c.id === currentUser?.country);
+    return [home || countries[0]];
+  }, [countries, countryIds, currentUser?.country]);
+
+  // Effective selection: local countries, or the Global option / selected
+  // regions while global mode is on.
+  const selectedCountries = useMemo(() => {
+    if (countries.length === 0) return [];
+    if (!globalMode) return localCountries;
+    if (regionIds.length === 0) return localCountries;
+    const codes = new Set();
+    regionIds.forEach((id) => {
+      (REGION_BY_ID[id]?.countries || []).forEach((code) => codes.add(code));
+    });
+    return countries.filter((c) => codes.has(c.code));
+  }, [countries, localCountries, globalMode, regionIds]);
+  const selectedIds = useMemo(() => selectedCountries.map((c) => c.id), [selectedCountries]);
+  const selectedKey = selectedIds.join(',');
+  const prevSelectedIdsRef = useRef([]);
+  useEffect(() => {
+    const prev = prevSelectedIdsRef.current || [];
+    prev.forEach((id) => {
+      if (!selectedIds.includes(id)) cancelCountryScan(id);
+    });
+    prevSelectedIdsRef.current = selectedIds;
+  }, [selectedKey]);
+  const selectedCountry = selectedCountries[0] || null;
+  const allSelected = countries.length > 0 && selectedCountries.length === countries.length;
+  const selectedPopulation = selectedCountries.some((c) => typeof c.population === 'number')
+    ? selectedCountries.reduce((sum, c) => sum + (typeof c.population === 'number' ? c.population : 0), 0)
+    : null;
 
   useEffect(() => {
-    if (!countryId && selectedCountry) setCountryId(selectedCountry.id);
-  }, [countryId, selectedCountry]);
+    if (!countryIds && localCountries.length > 0) setCountryIds(localCountries.map((c) => c.id));
+  }, [countryIds, localCountries]);
 
-  const scanCountryInfo = useMemo(() => (selectedCountry
-    ? {
-        id: selectedCountry.id,
-        name: selectedCountry.name,
-        code: selectedCountry.code,
-        population: selectedCountry.population
+  // Close the country menu on a click outside it.
+  useEffect(() => {
+    if (!countryMenuOpen) return undefined;
+    const onDown = (event) => {
+      if (countryMenuRef.current && !countryMenuRef.current.contains(event.target)) {
+        setCountryMenuOpen(false);
       }
-    : null), [
-    selectedCountry?.id,
-    selectedCountry?.name,
-    selectedCountry?.code,
-    selectedCountry?.population
-  ]);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [countryMenuOpen]);
 
-  // The one shared country scan: cached at once, refreshed when it is old.
-  const { snapshot, scanning, progress, error, names, previousRanks } = useCountryRank(scanCountryInfo);
+  // Close the global panel on a click outside it. The global scope stays on;
+  // the globe button turns it off.
+  useEffect(() => {
+    if (!globalPanelOpen) return undefined;
+    const onDown = (event) => {
+      if (globalPanelRef.current && !globalPanelRef.current.contains(event.target)) {
+        setGlobalPanelOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [globalPanelOpen]);
 
-  const handleCountryChange = (id) => {
-    setCountryId(id);
+  const resetBoardView = () => {
     setCompanyRange('all');
     setFilters({ age: 'all', customMin: '', customMax: '', nationality: 'all', sex: 'all' });
   };
 
+  const openLocalCountryMenu = () => {
+    if (globalMode) {
+      setGlobalMode(false);
+      setGlobalPanelOpen(false);
+      resetBoardView();
+    }
+    setCountryMenuOpen((open) => !open);
+  };
+
+  const toggleGlobalMode = () => {
+    if (globalMode) {
+      if (globalPanelOpen) {
+        // The icon is an on/off switch between global and local search.
+        setGlobalMode(false);
+        setGlobalPanelOpen(false);
+        resetBoardView();
+      } else {
+        setGlobalPanelOpen(true);
+      }
+      return;
+    }
+    setCountryMenuOpen(false);
+    setGlobalMode(true);
+    setGlobalPanelOpen(true);
+    resetBoardView();
+  };
+
+  const toggleCountry = (id) => {
+    const localIds = localCountries.map((c) => c.id);
+    setCountryIds((prev) => {
+      const current = (prev || localIds).filter((x) => countries.some((c) => c.id === x));
+      const { next, limitReached } = applyCountryToggle(current, id, currentUser?.country, 12);
+      if (limitReached) setCountryLimitOpen(true);
+      return next;
+    });
+    resetBoardView();
+  };
+
+  const toggleRegion = (id) => {
+    if (isContinent(id)) return;
+    const current = regionIds || [];
+    if (current.includes(id)) {
+      // Unselecting the only region returns to the player's own country.
+      setGlobalMode(false);
+      setGlobalPanelOpen(false);
+      setRegionIds([]);
+      setCountryIds(null);
+      resetBoardView();
+      return;
+    }
+    // Regions are single-choice (radio).
+    setRegionIds([id]);
+    resetBoardView();
+  };
+
+  // One shared scan per selected country. The results are merged into one
+  // snapshot, so every board ranks the selected countries as one group.
+  const rankStates = useCountriesRank(selectedCountries);
+  const combinedKey = useMemo(() => [...selectedIds].sort().join(','), [selectedKey]);
+  const combinedMetaKey = combinedKey ? `combined:${combinedKey}:ranks` : '';
+  // Rank states change in place. Their version numbers make the merged result
+  // stable between renders, so large worker and company lists are not rebuilt
+  // for every click or keystroke.
+  const statesKey = rankStates.map((state) => state.version || 0).join(',');
+  const { snapshot, scanning, progress, error, names, previousRanks: singlePreviousRanks } = useMemo(
+    () => mergeRankStates(selectedCountries, rankStates),
+    // selectedKey and statesKey capture the inputs; rankStates holds live state objects.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedKey, statesKey]
+  );
+
+  // Combined rank history: load the last combined scan for this selection,
+  // capture it before a new scan starts, and save the new result when it ends.
+  useEffect(() => {
+    setPrevNetRanks({});
+    netCaptureRef.current.clear();
+    combinedScanningRef.current = false;
+    if (selectedCountries.length < 2 || !combinedMetaKey) {
+      combinedHistoryRef.current = null;
+      setCombinedPreviousRanks(null);
+      return undefined;
+    }
+    let cancelled = false;
+    combinedHistoryRef.current = null;
+    setCombinedPreviousRanks(null);
+    readRankMeta(combinedMetaKey).then((stored) => {
+      if (cancelled) return;
+      combinedHistoryRef.current = stored || null;
+      // A scan may have started before the stored history arrived. Capture it
+      // then, so the rank arrows still compare against the right baseline.
+      if (combinedScanningRef.current) {
+        setCombinedPreviousRanks((prev) => (prev === null ? (stored || null) : prev));
+      } else {
+        setCombinedPreviousRanks(stored || null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [combinedMetaKey, selectedCountries.length]);
+
+  useEffect(() => {
+    if (selectedCountries.length < 2) {
+      combinedScanningRef.current = scanning;
+      return;
+    }
+    if (scanning && !combinedScanningRef.current) {
+      scanSelectionKeyRef.current = selectedKey;
+      setCombinedPreviousRanks(combinedHistoryRef.current || null);
+    }
+    if (!scanning && combinedScanningRef.current && snapshot && combinedMetaKey) {
+      // Only save history for the selection that actually scanned. A late
+      // completion from a cancelled selection must not overwrite the new one.
+      if (scanSelectionKeyRef.current === selectedKey) {
+        const nextHistory = buildRankHistory(snapshot);
+        combinedHistoryRef.current = nextHistory;
+        writeRankMeta(combinedMetaKey, nextHistory);
+      }
+    }
+    combinedScanningRef.current = scanning;
+  }, [scanning, selectedCountries.length, snapshot, combinedMetaKey]);
+
+  const previousRanks = selectedCountries.length > 1 ? combinedPreviousRanks : singlePreviousRanks;
+
+  const filteredCountryOptions = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return countries;
+    return countries.filter((c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q));
+  }, [countries, countrySearch]);
+
   const board = BOARDS.find((b) => b.id === boardId) || BOARDS[0];
 
-  // Reset to the first page when the country, board or company range changes.
+  // Reset to the first page when the countries, board or company range changes.
   useEffect(() => {
     setPageStart(0);
-  }, [selectedCountry?.id, board?.id, companyRange]);
+  }, [selectedKey, board?.id, companyRange]);
 
-  // Remember the open ranks page, so a reload returns to the same board.
-  useEffect(() => {
-    saveRoute({
-      rankBoardId: boardId,
-      rankCountryId: countryId,
-      rankNetMetric: netMetric,
-      rankCompanyRange: companyRange,
-      rankWorkerMetric: workerMetric
-    });
-  }, [boardId, countryId, netMetric, companyRange, workerMetric]);
-  const rankings = buildRankings(snapshot, filters, workerMetric);
+  // Ranks state is never persisted: a page reload returns to the default view.
+  const rankings = useMemo(
+    () => buildRankings(snapshot, filters, workerMetric),
+    [snapshot, filters, workerMetric]
+  );
 
-  // Net worth only loads while its board is open, so the normal scan stays light.
+  // Total net worth uses the game's own global userWealth ranking. It arrives
+  // in 50-entry pages, so the top rows show at once and later pages load only
+  // when the table asks for them. Other net worth parts read live profiles only
+  // while one of those metrics is open.
+  // Use the game's global ranking only for the whole world. For a selected
+  // region or a few countries, rank by the scanned citizens instead, so the
+  // scan stays fast and the rank is regional.
+  // No global or continental ranking any more: regions are the largest scope.
+  const useRankingTotal = false;
+  const needsWealth = board.type === 'netWorth';
+  const countryById = useMemo(() => {
+    const map = {};
+    countries.forEach((c) => { map[c.id] = c; });
+    return map;
+  }, [countries]);
+  const rankingNeeded = useRankingTotal ? pageStart + pageSizeFor(pageStart) : 0;
+  const ranking = useWealthRanking({
+    countryIds: selectedIds,
+    allSelected,
+    minRows: rankingNeeded,
+    enabled: useRankingTotal
+  });
+
   const citizenKey = snapshot ? Object.keys(snapshot.players || {}).sort().join(',') : '';
   const citizenIds = useMemo(() => (citizenKey ? citizenKey.split(',') : []), [citizenKey]);
-  const { wealth, loading: wealthLoading, error: wealthError } = useCountryNetWorth(
-    scanCountryInfo?.id,
-    board.type === 'netWorth' ? citizenIds : []
+  const wealthCountryIds = useMemo(
+    () => (needsWealth ? selectedIds : []),
+    [needsWealth, selectedKey]
+  );
+  const idsByCountry = useMemo(() => {
+    if (!needsWealth || !snapshot) return {};
+    const map = {};
+    Object.values(snapshot.players || {}).forEach((p) => {
+      if (!p.countryId) return;
+      if (!map[p.countryId]) map[p.countryId] = [];
+      map[p.countryId].push(p.id);
+    });
+    return map;
+  }, [snapshot, needsWealth]);
+  const { wealth, loading: wealthLoading, error: wealthError } = useCountriesNetWorth(
+    wealthCountryIds,
+    idsByCountry
   );
   // Rank by total first, so other filters can show how far a citizen moves.
   const totalRanks = useMemo(() => {
-    if (!snapshot) return {};
+    if (!snapshot || useRankingTotal) return {};
     const map = {};
     citizenIds
       .map((id) => ({ id, value: typeof wealth?.[id]?.total === 'number' ? wealth[id].total : 0 }))
       .sort((a, b) => b.value - a.value)
       .forEach((row, index) => { map[row.id] = index + 1; });
     return map;
-  }, [wealth, citizenIds]);
+  }, [wealth, citizenIds, snapshot, useRankingTotal]);
 
   const netRows = useMemo(() => {
+    if (useRankingTotal) {
+      const players = snapshot?.players || {};
+      const seen = new Set();
+      const list = [];
+      ranking.items.forEach((item) => {
+        if (!item?.user || seen.has(item.user)) return;
+        if (!allSelected && !selectedIds.includes(item.country)) return;
+        seen.add(item.user);
+        const meta = countryById[item.country];
+        const player = players[item.user];
+        list.push({
+          id: item.user,
+          wealth: breakdownWealth[item.user] || null,
+          value: item.value,
+          totalRank: item.rank || null,
+          countryId: item.country,
+          countryCode: meta?.code || player?.countryCode,
+          countryName: meta?.name || player?.countryName,
+          rank: item.rank || 0
+        });
+      });
+      if (allSelected) {
+        list.sort((a, b) => (a.rank || 0) - (b.rank || 0));
+      } else {
+        list.sort((a, b) => (b.value || 0) - (a.value || 0) || (a.totalRank || 0) - (b.totalRank || 0));
+        list.forEach((row, index) => { row.rank = index + 1; });
+      }
+      return list;
+    }
     if (!snapshot) return [];
     const list = [];
     citizenIds.forEach((id) => {
       const stats = wealth?.[id] || null;
       const value = stats && typeof stats[netMetric] === 'number' ? stats[netMetric] : -Infinity;
-      list.push({ id, wealth: stats, value, totalRank: totalRanks[id] || null });
+      const player = snapshot.players?.[id] || {};
+      list.push({
+        id,
+        wealth: stats,
+        value,
+        totalRank: totalRanks[id] || null,
+        countryId: player.countryId,
+        countryCode: player.countryCode,
+        countryName: player.countryName
+      });
     });
     list.sort((a, b) => b.value - a.value);
     return list.map((row, index) => ({ ...row, rank: index + 1 }));
-  }, [snapshot, wealth, citizenIds, netMetric, totalRanks]);
+  }, [
+    useRankingTotal,
+    ranking.items,
+    allSelected,
+    selectedIds,
+    countryById,
+    breakdownWealth,
+    snapshot,
+    wealth,
+    citizenIds,
+    netMetric,
+    totalRanks
+  ]);
+  const netWorthLoading = useRankingTotal ? ranking.loading : wealthLoading;
+  const netWorthError = useRankingTotal ? ranking.error : wealthError;
 
   // Company board: full ranking plus visual breakdown ranges. A range is only
   // offered when the country has at least that many companies. Below 30
@@ -338,9 +625,12 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   const effectiveCompanyRange = companyRange === 'all' || companyRange === 'overview' || companyStops.includes(companyRange)
     ? companyRange
     : 'all';
-  const companySliceRows = board.type === 'company' && typeof effectiveCompanyRange === 'number'
-    ? allCompanyRows.slice(0, effectiveCompanyRange)
-    : allCompanyRows;
+  const companySliceRows = useMemo(
+    () => (board.type === 'company' && typeof effectiveCompanyRange === 'number'
+      ? allCompanyRows.slice(0, effectiveCompanyRange)
+      : allCompanyRows),
+    [board.type, effectiveCompanyRange, allCompanyRows]
+  );
   // Overview is the full visual breakdown only. Total Rank is the full table only.
   const companyBreakdownRows = effectiveCompanyRange === 'overview'
     ? allCompanyRows
@@ -367,22 +657,37 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       : board.type === 'company'
         ? companyRows
         : (rankings[boardId] || []);
-  const pageSizeFor = (start) => {
-    if (start === 0) return 30;
-    if (start < 50) return 50 - start;
-    if (start < 1000) return 50;
-    return 100;
-  };
   const pageSize = pageSizeFor(pageStart);
-  const pageEnd = Math.min(pageStart + pageSize, rows.length);
-  const visibleRows = rows.slice(pageStart, pageEnd);
+  const scannedCitizens = snapshot ? Object.keys(snapshot.players || {}).length : 0;
+  const totalRowCount = useRankingTotal
+    ? Math.max(rows.length, allSelected ? (ranking.count || 0) : (selectedPopulation ?? scannedCitizens))
+    : rows.length;
+  const pageEnd = Math.min(pageStart + pageSize, totalRowCount);
+  const visibleRows = useMemo(
+    () => rows.slice(pageStart, Math.min(pageEnd, rows.length)),
+    [rows, pageStart, pageEnd]
+  );
+
+  // The breakdown columns of the top rows fill in from live profiles right
+  // after the game total shows. Only the rows on screen are read.
+  const breakdownKey = useRankingTotal ? visibleRows.map((row) => row.id).join(',') : '';
+  useEffect(() => {
+    if (!breakdownKey) return;
+    const ids = breakdownKey.split(',').filter((id) => id && !breakdownRequestedRef.current.has(id));
+    if (ids.length === 0) return;
+    ids.forEach((id) => breakdownRequestedRef.current.add(id));
+    api.getUsersWealth(ids).then((next) => {
+      if (Object.keys(next).length === 0) return;
+      setBreakdownWealth((prev) => ({ ...prev, ...next }));
+    });
+  }, [breakdownKey]);
 
   const boundaries = [];
   let boundaryCursor = 0;
-  while (boundaryCursor < rows.length) {
+  while (boundaryCursor < totalRowCount) {
     boundaries.push(boundaryCursor);
     boundaryCursor += pageSizeFor(boundaryCursor);
-    if (boundaryCursor >= rows.length) break;
+    if (boundaryCursor >= totalRowCount) break;
   }
   const prevStart = boundaries.filter((b) => b < pageStart).pop() ?? 0;
 
@@ -391,13 +696,20 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   // Remember the order before a fresh scan, so a later scan can show real moves.
   // Do this only when a scan starts, not while rows stream in, to avoid false skips.
   useEffect(() => {
+    if (!scanning) {
+      netCaptureRef.current.clear();
+      return;
+    }
     // Total net worth never shows progression, so do not capture a reference.
     if (netMetric === 'total') return;
-    if (board.type !== 'netWorth' || !scanning || netRows.length === 0) return;
+    if (board.type !== 'netWorth' || netRows.length === 0) return;
+    const key = `${selectedKey}:${netMetric}`;
+    if (netCaptureRef.current.has(key)) return;
+    netCaptureRef.current.add(key);
     const map = {};
     netRows.forEach((row) => { map[row.id] = row.rank; });
     setPrevNetRanks((prev) => ({ ...prev, [netMetric]: map }));
-  }, [scanning, board.type, netMetric]);
+  }, [scanning, board.type, netMetric, netRows, selectedKey]);
   const metricKey = board.type === 'worker' ? workerMetric : (board.metricKey || board.metric);
   // Revenue and salaries live in the player history bucket.
   const historyType = board.type === 'companyMoney'
@@ -411,10 +723,17 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       ? (board.metric === 'dailySalary' ? 'salaries' : 'revenue')
       : metricKey;
 
-  const allWorkers = snapshot ? filterWorkers(snapshotWorkers(snapshot), filters) : [];
-  const nationalityOptions = (() => {
+  const snapshotWorkerRows = useMemo(
+    () => (snapshot ? snapshotWorkers(snapshot) : []),
+    [snapshot]
+  );
+  const allWorkers = useMemo(
+    () => filterWorkers(snapshotWorkerRows, filters),
+    [snapshotWorkerRows, filters]
+  );
+  const nationalityOptions = useMemo(() => {
     const map = new Map();
-    (snapshot ? snapshotWorkers(snapshot) : []).forEach((w) => {
+    snapshotWorkerRows.forEach((w) => {
       if (!w.nationalityId || map.has(w.nationalityId)) return;
       map.set(w.nationalityId, {
         id: w.nationalityId,
@@ -423,7 +742,12 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       });
     });
     return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
-  })();
+  }, [snapshotWorkerRows]);
+  const breakdownWorkers = useMemo(() => {
+    if (!showCompanyBreakdownNow) return [];
+    const ids = new Set(companyBreakdownRows.map((c) => c.id));
+    return snapshotWorkerRows.filter((w) => ids.has(w.companyId));
+  }, [showCompanyBreakdownNow, companyBreakdownRows, snapshotWorkerRows]);
 
   const playersForTotals = snapshot ? snapshotPlayers(snapshot) : [];
   const totals = {
@@ -433,9 +757,19 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     profit: playersForTotals.reduce((sum, p) => sum + (p.dailyProfit || 0), 0)
   };
 
-  // Names for the rows on screen. The shared store keeps them for next time.
+  // Ask each country's store for the names on screen, so every row gets its
+  // name and photo. The shared store keeps them for next time.
+  // Names are shared by id. For a multi-country view, one selected country
+  // store fetches the names on screen in one batch instead of one call per
+  // country shown in the rows.
+  const ensureNamesFor = (playerIds, companyIds) => {
+    const host = selectedIds[0];
+    if (!host) return;
+    ensureNames(host, { players: playerIds, companies: companyIds });
+  };
+
   useEffect(() => {
-    if (!snapshot || !selectedCountry?.id) return;
+    if (!snapshot && !useRankingTotal) return;
     const playerIds = new Set();
     const companyIds = new Set();
     visibleRows.forEach((row) => {
@@ -451,16 +785,51 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
         if (row.bestCompanyProfitId) companyIds.add(row.bestCompanyProfitId);
       }
     });
-    ensureNames(selectedCountry.id, { players: [...playerIds], companies: [...companyIds] });
-  }, [snapshot, board.id, selectedCountry?.id, visibleRows]);
+    ensureNamesFor([...playerIds], [...companyIds]);
+  }, [snapshot, board.id, selectedKey, visibleRows, useRankingTotal]);
 
   const playerName = (id) => names[`p:${id}`] || '…';
   const playerAvatar = (id) => names[`pa:${id}`] || '';
   const companyName = (id) => names[`c:${id}`] || '…';
   const previousRank = (id) => previousRanks?.[historyType]?.[historyMetric]?.[id] || null;
 
-  const progressPct = progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
+  const multiScan = selectedCountries.length > 1;
+  const loadedCountryCount = rankStates.filter((state) => state?.snapshot && !state.scanning).length;
+  const scanningCountryCount = rankStates.filter((state) => state?.scanning).length;
+  const scanTotal = multiScan && selectedPopulation !== null ? selectedPopulation : progress.total;
+  const progressPct = scanTotal > 0 ? Math.min(100, Math.round((progress.done / scanTotal) * 100)) : 0;
+
+  const scanTitle = progress.phase === 'citizens'
+    ? `Reading citizens… ${loadedCountryCount}/${selectedCountries.length}`
+    : `Scanning ${loadedCountryCount}/${selectedCountries.length}`;
+  const scanDetail = multiScan
+    ? (progress.phase === 'citizens'
+      ? `Combined: ${progress.total.toLocaleString()} citizens found across ${selectedCountries.length} countries · ${loadedCountryCount}/${selectedCountries.length} countries done`
+      : `Combined: ${progress.done.toLocaleString()} / ${scanTotal.toLocaleString()} citizens across ${selectedCountries.length} countries · ${loadedCountryCount}/${selectedCountries.length} countries done`)
+    : (progress.phase === 'citizens'
+      ? `${progress.total.toLocaleString()} citizens found`
+      : `${progress.done.toLocaleString()} / ${progress.total.toLocaleString()} citizens`);
   const workerBoard = board.type === 'worker';
+
+  const activeRegionNames = globalMode
+    ? regionIds.map((id) => REGION_BY_ID[id]?.name).filter(Boolean)
+    : [];
+  const globalScopeLabel = activeRegionNames.length === 0
+    ? 'Regions'
+    : activeRegionNames.length === 1
+      ? activeRegionNames[0]
+      : `${activeRegionNames.length} regions`;
+  const localLabel = localCountries.length === 1
+    ? localCountries[0]?.name || '—'
+    : `${localCountries.length} countries`;
+  const localSelectedIds = useMemo(() => localCountries.map((c) => c.id), [localCountries]);
+  const selectionLabel = activeRegionNames.length > 0
+    ? (activeRegionNames.length === 1 ? activeRegionNames[0] : `${activeRegionNames.length} regions`)
+    : allSelected
+      ? 'All countries'
+      : selectedCountries.length === 1
+        ? selectedCountries[0]?.name || '—'
+        : `${selectedCountries.length} countries`;
 
   const handleOpenCompanyClick = (companyId) => {
     if (!companyId || !onOpenCompany) return;
@@ -543,27 +912,123 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       {/* Toolbar */}
       <div className="bg-white border-b border-slate-200/80 px-3 sm:px-5 py-2.5 flex flex-wrap items-center gap-2.5">
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative">
-            <select
-              value={selectedCountry?.id || ''}
-              onChange={(e) => handleCountryChange(e.target.value)}
-              className="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-200 max-w-[220px]"
-              title="Country"
+          <div className="relative" ref={countryMenuRef}>
+            <button
+              type="button"
+              onClick={openLocalCountryMenu}
+              className={`flex items-center gap-2 pl-2.5 pr-2 py-1.5 rounded-lg border bg-white text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-200 transition ${countryMenuOpen ? 'border-slate-300 ring-2 ring-amber-200' : 'border-slate-200'}`}
+              title={globalMode ? 'Switch to local country search' : 'Choose one or more countries'}
+              aria-expanded={countryMenuOpen}
             >
-              {countries.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {getCountryFlag(c.code)} {c.name}
-                </option>
-              ))}
-            </select>
+              <span className="flex items-center gap-0.5">
+                {localCountries.slice(0, 3).map((c) => (
+                  <span key={c.id} title={c.name}>{getCountryFlag(c.code)}</span>
+                ))}
+              </span>
+              <span className="truncate max-w-[150px]">{localLabel}</span>
+              {localCountries.length > 1 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-[10px] font-mono text-slate-600">
+                  {localCountries.length}
+                </span>
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${countryMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {countryMenuOpen && (
+              <CountryMenu
+                countrySearch={countrySearch}
+                setCountrySearch={setCountrySearch}
+                filteredCountryOptions={filteredCountryOptions}
+                localSelectedIds={localSelectedIds}
+                toggleCountry={toggleCountry}
+                getCountryFlag={getCountryFlag}
+              />
+            )}
+          </div>
+
+          <div className="relative" ref={globalPanelRef}>
+            <button
+              type="button"
+              onClick={toggleGlobalMode}
+              title={globalMode ? 'Turn off global search and return to local countries' : 'Global and regional search'}
+              aria-expanded={globalPanelOpen}
+              className={`flex items-center gap-1.5 pl-2 pr-1.5 py-1.5 rounded-lg border text-xs font-semibold transition ${globalMode ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              {globalMode && <span className="max-w-[130px] truncate">{globalScopeLabel}</span>}
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${globalMode ? 'text-slate-300' : 'text-slate-400'} ${globalPanelOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {globalPanelOpen && (
+              <div className="absolute left-0 mt-1 z-50 w-80 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+                <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Regions · select one
+                </div>
+                <div className="max-h-64 overflow-auto p-1">
+                  {REGIONS.map((region) => {
+                    const subIds = region.subregions.map((s) => s.id);
+                    const selectedSubs = subIds.filter((id) => regionIds.includes(id));
+                    const expanded = expandedContinents.has(region.id);
+                    return (
+                      <div key={region.id} className="mb-0.5">
+                        <div className="flex items-center gap-1">
+                          <div className="flex-1 flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+                            <span className="flex-1">{region.name}</span>
+                            <span className="text-[10px] font-mono text-slate-400">{region.countries.length}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedContinents((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(region.id)) next.delete(region.id);
+                              else next.add(region.id);
+                              return next;
+                            })}
+                            className="px-1.5 py-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                            aria-expanded={expanded}
+                            title={expanded ? 'Collapse' : 'Expand'}
+                          >
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                          </button>
+                        </div>
+                        {expanded && (
+                          <div className="ml-4 mt-0.5 space-y-0.5">
+                            {region.subregions.map((sub) => {
+                              const checked = regionIds.includes(sub.id);
+                              return (
+                                <button
+                                  key={sub.id}
+                                  type="button"
+                                  onClick={() => toggleRegion(sub.id)}
+                                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition ${checked ? 'bg-amber-50/70 text-slate-900 font-semibold' : 'text-slate-700 hover:bg-slate-50'}`}
+                                >
+                                  <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${checked ? 'border-slate-900' : 'border-slate-300 bg-white'}`}>
+                                    {checked && <span className="w-2 h-2 rounded-full bg-slate-900" />}
+                                  </span>
+                                  <span className="flex-1">{sub.name}</span>
+                                  <span className="text-[10px] font-mono text-slate-400">{sub.countries.length}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="px-3 py-2 border-t border-slate-100 text-[10px] leading-relaxed text-slate-500 bg-slate-50">
+                  Pick one region to show its countries.
+                </div>
+              </div>
+            )}
           </div>
 
 
           <span className="text-[10px] text-slate-500 font-mono hidden md:inline">
             {scanning
-              ? progress.phase === 'citizens'
-                ? `Reading citizens… ${progress.total.toLocaleString()}`
-                : `Scanning ${progress.done.toLocaleString()} / ${progress.total.toLocaleString()} citizens`
+              ? `${progress.phase === 'citizens'
+                ? `${progress.total.toLocaleString()} citizens found`
+                : `${progress.done.toLocaleString()} / ${scanTotal.toLocaleString()} citizens`}${multiScan ? ` · ${loadedCountryCount}/${selectedCountries.length} countries` : ''}`
               : `Synced ${timeAgo(snapshot?.updatedAt)}`}
           </span>
         </div>
@@ -582,10 +1047,21 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       {/* Country summary */}
       <div className="px-3 sm:px-5 py-2.5 bg-white border-b border-slate-200/70 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] font-mono text-slate-600">
         <span className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-          <Flag code={selectedCountry?.code} />
-          {selectedCountry?.name || '—'}
+          {allSelected
+            ? <span>🌐</span>
+            : selectedCountries.slice(0, 6).map((c) => (
+              <span key={c.id} title={c.name}>{getCountryFlag(c.code)}</span>
+            ))}
+          {selectionLabel}
+          
         </span>
-        <span>Population <b className="text-slate-900">{selectedCountry?.population?.toLocaleString() ?? '—'}</b></span>
+        <span>Population <b className="text-slate-900">{selectedPopulation !== null ? selectedPopulation.toLocaleString() : '—'}</b></span>
+        {multiScan && (
+          <span title="Loaded countries have finished their scan. Scanning countries still have a scan running or queued.">
+            Loaded <b className="text-slate-900">{loadedCountryCount}/{selectedCountries.length}</b>
+            {' · '}Scanning <b className="text-slate-900">{scanningCountryCount}</b>
+          </span>
+        )}
         <span>Scanned <b className="text-slate-900">{totals.citizens.toLocaleString()}</b></span>
         <span>Workers <b className="text-slate-900">{totals.workers.toLocaleString()}</b></span>
         <span>Companies <b className="text-slate-900">{totals.companies.toLocaleString()}</b></span>
@@ -641,12 +1117,15 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
               {m.label}
             </button>
           ))}
-          {wealthLoading && (
+          {netWorthLoading && (
             <span className="text-slate-400 flex items-center gap-1">
-              <Loader2 className="w-3 h-3 animate-spin" /> Reading net worth…
+              <Loader2 className="w-3 h-3 animate-spin" />
+              {useRankingTotal ? 'Reading game rank…' : 'Reading net worth…'}
             </span>
           )}
-          <span className="text-slate-400 ml-auto">Each value in BTC</span>
+          <span className="text-slate-400 ml-auto">
+            {useRankingTotal ? 'Game net worth rank · Each value in BTC' : 'Each value in BTC'}
+          </span>
         </div>
       )}
 
@@ -780,20 +1259,28 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
 
         {error && !scanning && (
           <div className="m-4 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs">
-            {error} Try another country.
+            {error} Try another selection.
           </div>
         )}
 
         {board.type === 'netWorth' && rows.length === 0 && !error && (
           <div className="flex items-center justify-center p-14 text-slate-500 text-sm gap-2 text-center">
-            {wealthError ? (
-              <span className="text-rose-600">{wealthError} Try another country.</span>
+            {netWorthError ? (
+              <span className="text-rose-600">{netWorthError} Try another selection.</span>
             ) : (
               <>
                 <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                Reading live net worth for this country…
+                {useRankingTotal
+                  ? 'Reading the game net worth ranking…'
+                  : 'Reading live net worth for the selected countries…'}
               </>
             )}
+          </div>
+        )}
+
+        {useRankingTotal && ranking.loading && pageStart >= rows.length && rows.length > 0 && (
+          <div className="flex items-center justify-center p-10 text-slate-500 text-sm gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" /> Reading the next game rank rows…
           </div>
         )}
 
@@ -809,14 +1296,14 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
           <CompanyBreakdown
             rows={companyBreakdownRows}
             allRows={allCompanyRows}
-            workers={snapshotWorkers(snapshot).filter((w) => companyBreakdownRows.some((c) => c.id === w.companyId))}
+            workers={breakdownWorkers}
             rangeLabel={companyRangeLabel}
             companyName={companyName}
             playerName={playerName}
             showCards={effectiveCompanyRange === 'overview'}
             onOpenCompany={handleOpenCompanyClick}
             onOpenPlayer={handleOpenPlayerClick}
-            onEnsureNames={(playerIds, companyIds) => ensureNames(selectedCountry?.id, { players: playerIds, companies: companyIds })}
+            onEnsureNames={(playerIds, companyIds) => ensureNamesFor(playerIds, companyIds)}
           />
         )}
 
@@ -888,8 +1375,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
-                                <Flag code={selectedCountry?.code} />
-                                citizen
+                                <Flag code={row.countryCode || selectedCountry?.code} />
+                                {row.countryName || 'citizen'}
                               </div>
                             </div>
                           </button>
@@ -899,7 +1386,12 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                             key={m.id}
                             className={`px-3 py-2 text-right font-mono ${netMetric === m.id ? 'font-bold text-emerald-700' : 'text-slate-600'}`}
                           >
-                            {row.wealth && typeof row.wealth[m.id] === 'number' ? money(row.wealth[m.id]) : '—'}
+                            {(() => {
+                              const value = m.id === netMetric && useRankingTotal
+                                ? row.value
+                                : row.wealth?.[m.id];
+                              return typeof value === 'number' ? money(value) : '—';
+                            })()}
                           </td>
                         ))}
                       </tr>
@@ -943,8 +1435,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
-                                <Flag code={selectedCountry?.code} />
-                                citizen
+                                <Flag code={row.countryCode || selectedCountry?.code} />
+                                {row.countryName || 'citizen'}
                               </div>
                             </div>
                           </button>
@@ -1180,8 +1672,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
-                                <Flag code={selectedCountry?.code} />
-                                citizen
+                                <Flag code={row.countryCode || selectedCountry?.code} />
+                                {row.countryName || 'citizen'}
                               </div>
                             </div>
                           </button>
@@ -1254,10 +1746,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                 </table>
               )}
             </div>
-            {rows.length > 30 && (
+            {totalRowCount > 30 && (
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-slate-200 bg-slate-50 text-xs">
                 <span className="text-slate-500 font-mono">
-                  Showing {pageStart + 1}–{pageEnd} of {rows.length}
+                  Showing {pageStart + 1}–{pageStart + visibleRows.length} of {totalRowCount.toLocaleString()}
                 </span>
                 <div className="flex items-center gap-1.5">
                   {pageStart > 0 && (
@@ -1278,7 +1770,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                       Top 30
                     </button>
                   )}
-                  {pageEnd < rows.length && (
+                  {pageEnd < totalRowCount && (
                     <button
                       type="button"
                       onClick={() => setPageStart(pageEnd)}
@@ -1300,12 +1792,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
         <LoadingToast
           avatarUrl={currentUser?.avatarUrl}
           username={currentUser?.username}
-          label={
-            progress.phase === 'citizens'
-              ? `Reading citizens… ${progress.total.toLocaleString()}`
-              : `Scanning ${progress.done.toLocaleString()} / ${progress.total.toLocaleString()} citizens`
-          }
+          label={scanTitle}
+          detail={scanDetail}
           progress={progress.phase === 'citizens' ? 4 : progressPct}
+          icon={Globe}
         />
       )}
 
@@ -1315,6 +1805,18 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
           company={workerDetails.company}
           onClose={() => setWorkerDetails(null)}
         />
+      ) : null}
+
+      {countryLimitOpen ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-white border border-slate-200 shadow-xl p-4">
+            <p className="text-sm font-semibold text-slate-900">You can select up to 12 countries.</p>
+            <p className="text-xs text-slate-500 mt-1">Remove a country to add another.</p>
+            <div className="mt-3 flex justify-end">
+              <button type="button" onClick={() => setCountryLimitOpen(false)} className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">OK</button>
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {playerOpening ? (

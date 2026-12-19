@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { traceServerCall, flushServerTraces } from './_lib/logmothTrace.js';
+
 export default async function handler(req, res) {
   // CORS configuration
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -6,6 +9,32 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  const requestId = randomUUID();
+  const now = () => (typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now());
+  const startedAt = now();
+
+  function recordTrace(status) {
+    try {
+      const durationMs = Math.max(0, Math.round(now() - startedAt));
+      traceServerCall({
+        requestId,
+        operation: 'warera_api_proxy',
+        status,
+        durationMs,
+        trace: {
+          summary: 'WarEra API proxy call',
+          steps: [
+            { name: 'warera_upstream_fetch', method: req.method, status, duration_ms: durationMs },
+          ],
+        },
+      });
+      // Fire-and-forget: logging must not block or fail the proxy response.
+      Promise.resolve(flushServerTraces()).catch(() => {});
+    } catch {}
   }
 
   try {
@@ -26,9 +55,11 @@ export default async function handler(req, res) {
     });
 
     const data = await upstreamRes.json();
+    recordTrace(upstreamRes.ok ? 'ok' : 'upstream_error');
     return res.status(upstreamRes.status).json(data);
   } catch (error) {
     console.error('[API Proxy Error]:', error);
+    recordTrace('error');
     return res.status(500).json({ error: error.message || 'Internal proxy error' });
   }
 }

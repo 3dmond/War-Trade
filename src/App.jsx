@@ -9,7 +9,9 @@ import UserProfilePopupHost from './components/common/UserProfilePopup';
 import LoadingToast from './components/common/LoadingToast';
 import { api, FALLBACK_PRICES } from './services/wareraApi';
 import { isRankScanning } from './services/rankStore';
-import { isIdleVisit } from './services/freshVisit';
+import { isIdleVisit, reloadNow } from './services/freshVisit';
+import { setInRanks } from './services/ranksSession';
+import { shouldReloadOnReturn } from './services/ranksAbsence';
 import { readRoute, saveRoute, clearRouteFields } from './services/routeStore';
 import { hasActiveUserLoad, startLoading, stopLoading, trackLoading, useLoadingTasks } from './services/loadingStore';
 import { RECIPES } from './data/gameData';
@@ -88,6 +90,7 @@ export default function App() {
   activeTabRef.current = activeTab;
   const portfolioHoldRef = useRef(null);
   const portfolioHoldTimerRef = useRef(null);
+  const ranksLeftAtRef = useRef(null);
 
   const releasePortfolioHold = () => {
     if (portfolioHoldTimerRef.current) {
@@ -159,6 +162,41 @@ export default function App() {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Track time spent away from the ranks section. Returning after more than a
+  // minute reloads the page to its default ranks view. While in ranks, disable
+  // the automatic idle reload.
+  useEffect(() => {
+    if (activeTab === 'ranks') {
+      setInRanks(true);
+      const leftAt = ranksLeftAtRef.current;
+      if (shouldReloadOnReturn(leftAt, Date.now())) {
+        reloadNow();
+        return;
+      }
+      ranksLeftAtRef.current = null;
+    } else {
+      setInRanks(false);
+      if (ranksLeftAtRef.current === null) ranksLeftAtRef.current = Date.now();
+    }
+  }, [activeTab]);
+
+  // Reload when the browser tab was hidden for more than a minute while in ranks.
+  useEffect(() => {
+    let hiddenAt = null;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        if (activeTabRef.current === 'ranks') hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt && activeTabRef.current === 'ranks' && Date.now() - hiddenAt > 60 * 1000) {
+        reloadNow();
+      }
+      hiddenAt = null;
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
   const handleNavigateToTerminal = (itemCode) => {
@@ -445,9 +483,12 @@ export default function App() {
         onSwitchUser={handleSwitchUser}
         activeTab={activeTab}
         setActiveTab={changeTab}
-        showRefresh={activeTab === 'portfolio' && portfolioListing}
-        isRefreshing={portfolioRefreshing}
-        onRefresh={() => portfolioRefreshRef.current?.()}
+        showRefresh={activeTab === 'portfolio' && portfolioListing || activeTab === 'ranks'}
+        isRefreshing={false}
+        onRefresh={() => {
+          if (activeTab === 'ranks') reloadNow();
+          else portfolioRefreshRef.current?.();
+        }}
       />
 
       {/* Main Full-Height Viewport */}

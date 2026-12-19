@@ -1,3 +1,4 @@
+import { isInRanks } from './ranksSession';
 // Keep the site live when the user comes back after a long break.
 // Closing the tab or a long idle time gives a full page reload, so no old
 // prices, ranks or profile numbers stay on screen.
@@ -53,6 +54,11 @@ export function startActivityWatch() {
       saveNow();
       return;
     }
+    // While the user is in an active ranks session, never auto-reload.
+    if (isInRanks()) {
+      saveNow();
+      return;
+    }
     if (Date.now() - readLastActive() > IDLE_LIMIT_MS) {
       reloadNow();
     } else {
@@ -69,6 +75,11 @@ export function startActivityWatch() {
   // computer slept, so the page reloads when it wakes.
   window.setInterval(() => {
     if (document.visibilityState !== 'visible') return;
+    // While the user is in an active ranks session, never auto-reload.
+    if (isInRanks()) {
+      saveNow();
+      return;
+    }
     if (Date.now() - readLastActive() > IDLE_LIMIT_MS) {
       reloadNow();
       return;

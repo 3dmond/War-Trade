@@ -364,6 +364,24 @@ export class WarEraService {
     return payload.map((row) => (row?.error ? { error: row.error } : { data: row?.result?.data }));
   }
 
+  /**
+   * One page of a game ranking, best first. `rankingType: 'userWealth'` is
+   * the game's own global net worth rank. Add `countryId` to keep only the
+   * players of one country; their ranks stay global. Returns
+   * { items: [{ user, country, value, rank }], nextCursor, ranking }.
+   */
+  async getRankingPage({ rankingType = 'userWealth', limit = 50, cursor, countryId } = {}) {
+    const input = { rankingType, limit };
+    if (cursor) input.cursor = cursor;
+    if (countryId) input.countryId = countryId;
+    try {
+      return await this.callTrpc('ranking.getRankingPage', input);
+    } catch (e) {
+      console.warn('Failed to fetch ranking page:', e.message);
+      return null;
+    }
+  }
+
   async getPpMoneyValues() {
     try {
       const data = await this.callTrpc('gameStat.getPpMoneyValueByItem', {}, { noInput: true });

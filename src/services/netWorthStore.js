@@ -69,43 +69,61 @@ async function pump(countryId) {
 }
 
 /**
- * Read wealth for the given citizens of one country.
- * Returns { wealth, loading, error } where wealth is { userId: stats }.
+ * Read wealth for citizens across several countries. idsByCountry maps each
+ * country id to the citizen ids to read there. Wealth is returned as one map.
  */
-export function useCountryNetWorth(countryId, playerIds = []) {
+export function useCountriesNetWorth(countryIds = [], idsByCountry = {}) {
+  const idsKey = countryIds
+    .map((id) => `${id}:${(idsByCountry[id] || []).slice().sort().join(',')}`)
+    .sort()
+    .join('|');
+  const countriesKey = countryIds.slice().sort().join(',');
   const [state, setState] = useState(() => {
-    const hit = readCache(countryId);
-    return { wealth: hit?.wealth || null, loading: false, error: '' };
+    const wealth = {};
+    countryIds.forEach((id) => {
+      Object.assign(wealth, readCache(id)?.wealth || {});
+    });
+    return { wealth: Object.keys(wealth).length ? wealth : null, loading: false, error: '' };
   });
-  const idsKey = playerIds.length > 0 ? playerIds.slice().sort().join(',') : '';
 
   useEffect(() => {
-    if (!countryId) return undefined;
+    if (countryIds.length === 0) return undefined;
     const listener = () => {
-      const hit = readCache(countryId);
-      setState({
-        wealth: hit?.wealth || null,
-        loading: running.has(countryId),
-        error: errors.get(countryId) || ''
+      const wealth = {};
+      let loading = false;
+      let error = '';
+      countryIds.forEach((id) => {
+        Object.assign(wealth, readCache(id)?.wealth || {});
+        if (running.has(id)) loading = true;
+        if (!error && errors.get(id)) error = errors.get(id);
       });
+      setState({ wealth: Object.keys(wealth).length ? wealth : null, loading, error });
     };
-    if (!subscribers.has(countryId)) subscribers.set(countryId, new Set());
-    subscribers.get(countryId).add(listener);
+    countryIds.forEach((id) => {
+      if (!subscribers.has(id)) subscribers.set(id, new Set());
+      subscribers.get(id).add(listener);
+    });
     listener();
     return () => {
-      const set = subscribers.get(countryId);
-      if (set) set.delete(listener);
+      countryIds.forEach((id) => {
+        const set = subscribers.get(id);
+        if (set) set.delete(listener);
+      });
     };
-  }, [countryId]);
+    // countriesKey is the stable form of countryIds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countriesKey]);
 
   useEffect(() => {
-    if (!countryId) return undefined;
-    targets.set(countryId, playerIds.slice());
-    if (playerIds.length > 0) pump(countryId);
+    countryIds.forEach((id) => {
+      const ids = idsByCountry[id] || [];
+      targets.set(id, ids.slice());
+      if (ids.length > 0) pump(id);
+    });
     return undefined;
-    // idsKey is the stable form of playerIds.
+    // idsKey is the stable form of countryIds and idsByCountry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countryId, idsKey]);
+  }, [idsKey]);
 
   return state;
 }

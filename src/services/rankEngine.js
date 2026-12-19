@@ -24,6 +24,12 @@ import { resolveCountry } from '../data/wareraCountries';
 
 export const PLAYER_TTL_MS = 5 * 60 * 1000;
 
+function makeCancelledError() {
+  const err = new Error('Scan cancelled');
+  err.code = 'CANCELLED';
+  return err;
+}
+
 // A batch call is one request against the API limit. 100 citizens per company
 // call and 150 companies per workforce call stay under the URL length limit.
 const CITIZEN_BATCH = 25;
@@ -54,10 +60,11 @@ export function countryKey(countryId) {
   return `country:${countryId}`;
 }
 
-export async function fetchCitizens(countryId, { onCount } = {}) {
+export async function fetchCitizens(countryId, { onCount, cancelled } = {}) {
   const ids = new Set();
   let cursor;
   do {
+    if (cancelled?.()) throw makeCancelledError();
     let page = null;
     for (let attempt = 0; attempt < 6; attempt++) {
       page = await api.getUsersByCountryPage({ countryId, limit: 100, cursor });
@@ -239,13 +246,15 @@ function buildPlayerRecord(userId, companyRows, ppMoney) {
  * Scan (or refresh) one country. Citizens that are still fresh are kept; stale
  * or unknown citizens are re-read. Pass `snapshot: null` for a full rescan.
  */
-export async function scanCountry({ country, snapshot, ppMoney, onProgress, onPartial }) {
+export async function scanCountry({ country, snapshot, ppMoney, onProgress, onPartial, cancelled }) {
   const next = { updatedAt: Date.now(), players: {} };
 
   onProgress?.({ phase: 'citizens', done: 0, total: 0 });
   const citizens = await fetchCitizens(country.id, {
-    onCount: (n) => onProgress?.({ phase: 'citizens', done: n, total: n })
+    onCount: (n) => onProgress?.({ phase: 'citizens', done: n, total: n }),
+    cancelled
   });
+  if (cancelled?.()) throw makeCancelledError();
   if (citizens.length === 0) {
     const err = new Error('The game returned no citizens for this country.');
     err.code = 'NO_CITIZENS';
@@ -273,6 +282,7 @@ export async function scanCountry({ country, snapshot, ppMoney, onProgress, onPa
   onProgress?.({ phase: 'players', done, total });
 
   const scanChunk = async (userIds) => {
+    if (cancelled?.()) throw makeCancelledError();
     let companyMap = new Map();
     try {
       companyMap = await fetchCompanyIdsBulk(userIds);
@@ -315,17 +325,23 @@ export async function scanCountry({ country, snapshot, ppMoney, onProgress, onPa
   };
 
   const runChunks = async (list) => {
+    if (cancelled?.()) throw makeCancelledError();
     const chunks = [];
     for (let i = 0; i < list.length; i += CITIZEN_BATCH) chunks.push(list.slice(i, i + CITIZEN_BATCH));
     const failed = [];
     let index = 0;
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, async () => {
-      while (index < chunks.length) failed.push(...(await scanChunk(chunks[index++])));
+      while (index < chunks.length) {
+        if (cancelled?.()) throw makeCancelledError();
+        failed.push(...(await scanChunk(chunks[index++])));
+      }
     }));
     return failed;
   };
 
+  if (cancelled?.()) throw makeCancelledError();
   let failed = await runChunks(queue);
+  if (cancelled?.()) throw makeCancelledError();
   if (failed.length > 0) {
     // One second pass recovers calls that fell into a rate window.
     await new Promise((r) => setTimeout(r, 5000));
