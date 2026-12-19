@@ -186,7 +186,7 @@ export default function CompanyDetails({ company, theme, onBack, onOpenPlayer })
 
   return (
     <div
-      className={`max-w-[1120px] mx-auto pb-6 sm:pb-8 animate-in fade-in duration-200 font-sans ${theme?.pageWash || ''}`}
+      className={`max-w-[1120px] mx-auto px-3 sm:px-5 pb-6 sm:pb-8 animate-in fade-in duration-200 font-sans ${theme?.pageWash || ''}`}
       style={{ '--company-accent': accentColor }}
     >
       {/* Product theme accent line: the same green / blue / purple / grey as the product. */}

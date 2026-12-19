@@ -5,6 +5,8 @@ import CompanyPortfolio from './components/portfolio/CompanyPortfolio';
 import RankPage from './components/ranks/RankPage';
 import ProfileSyncModal from './components/layout/ProfileSyncModal';
 import LandingPage from './components/layout/LandingPage';
+import UserProfilePopupHost from './components/common/UserProfilePopup';
+import LoadingToast from './components/common/LoadingToast';
 import { api, FALLBACK_PRICES } from './services/wareraApi';
 import { isRankScanning } from './services/rankStore';
 import { isIdleVisit } from './services/freshVisit';
@@ -82,6 +84,8 @@ export default function App() {
   const profileLoadResumeRef = useRef(null);
   const portfolioKeyRef = useRef(portfolioKey);
   portfolioKeyRef.current = portfolioKey;
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
   const portfolioHoldRef = useRef(null);
   const portfolioHoldTimerRef = useRef(null);
 
@@ -120,22 +124,38 @@ export default function App() {
   // tab instead of leaving the whole site.
   const changeTab = (tab) => {
     if (tab === activeTab) return;
-    const nextFocus = tab !== 'portfolio' ? null : focusCompanyId;
-    if (tab !== 'portfolio') setFocusCompanyId(null);
+    const enteringPortfolio = tab === 'portfolio';
+    let nextKey = portfolioKey;
+    if (enteringPortfolio) {
+      // Always return to the first portfolio page (companies).
+      clearRouteFields(['warEraView', 'section', 'companyId']);
+      nextKey = portfolioKey + 1;
+      setPortfolioKey(nextKey);
+    }
+    setFocusCompanyId(null);
     window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
-    window.history.pushState({ ...(window.history.state || {}), warEraTab: tab, dossier, focusCompanyId: nextFocus, portfolioKey }, '');
+    window.history.pushState({ ...(window.history.state || {}), warEraTab: tab, dossier, focusCompanyId: null, portfolioKey: nextKey }, '');
     setActiveTab(tab);
   };
 
   useEffect(() => {
     const onPop = (event) => {
       const st = event.state || {};
+      const nextTab = st.warEraTab || 'portfolio';
       const isNewPortfolio = typeof st.portfolioKey === 'number' && st.portfolioKey !== portfolioKeyRef.current;
       if (st.dossier && isNewPortfolio) beginPortfolioHold();
       if (st.dossier) setDossier(st.dossier);
-      setActiveTab(st.warEraTab || 'portfolio');
+      const enteringPortfolio = nextTab === 'portfolio' && activeTabRef.current !== 'portfolio' && !st.focusCompanyId;
+      if (enteringPortfolio) {
+        // Back into the portfolio always opens the companies page first.
+        clearRouteFields(['warEraView', 'section', 'companyId']);
+        window.history.replaceState({ ...st, warEraView: null, section: null, companyId: null }, '');
+        setPortfolioKey(portfolioKeyRef.current + 1);
+      } else if (typeof st.portfolioKey === 'number') {
+        setPortfolioKey(st.portfolioKey);
+      }
+      setActiveTab(nextTab);
       setFocusCompanyId(st.focusCompanyId ?? null);
-      if (typeof st.portfolioKey === 'number') setPortfolioKey(st.portfolioKey);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -315,6 +335,7 @@ export default function App() {
   // loaded player stays the same.
   const handleOpenCompany = (companyId) => {
     if (!companyId) return;
+    clearRouteFields(['warEraView', 'section', 'companyId']);
     window.history.replaceState({ ...(window.history.state || {}), warEraTab: activeTab, dossier, focusCompanyId, portfolioKey }, '');
     window.history.pushState({ warEraTab: 'portfolio', dossier, focusCompanyId: companyId, portfolioKey }, '');
     setFocusCompanyId(companyId);
@@ -483,29 +504,15 @@ export default function App() {
         currentUserData={user}
       />
 
-      {!profileLoad && loadingTasks.length > 0 ? (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] rounded-2xl border border-slate-200 bg-white shadow-2xl p-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center">
-              {user?.avatarUrl ? (
-                <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-slate-500 font-bold text-sm">
-                  {(user?.username || '?').slice(0, 1).toUpperCase()}
-                </span>
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-slate-900 truncate">{loadingTasks[loadingTasks.length - 1].label}</p>
-              <div className="mt-1 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full w-1/2 rounded-full bg-amber-500 animate-pulse" />
-              </div>
-            </div>
-          </div>
-        </div>
+      {activeTab !== 'terminal' && !profileLoad && loadingTasks.length > 0 ? (
+        <LoadingToast
+          avatarUrl={user?.avatarUrl}
+          username={user?.username}
+          label={loadingTasks[loadingTasks.length - 1].label}
+        />
       ) : null}
 
-      {profileLoad ? (
+      {activeTab !== 'terminal' && profileLoad ? (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] rounded-2xl border border-slate-200 bg-white shadow-2xl p-3">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center">
@@ -561,6 +568,11 @@ export default function App() {
           ) : null}
         </div>
       ) : null}
+
+      <UserProfilePopupHost
+        onLoadProfile={handleOpenPlayer}
+        currentUserId={user?._id || user?.id || user?.username}
+      />
 
     </div>
   );

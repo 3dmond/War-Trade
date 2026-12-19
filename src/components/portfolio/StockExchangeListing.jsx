@@ -25,7 +25,8 @@ import { api } from '../../services/wareraApi';
 import { RECIPES } from '../../data/gameData';
 import { getCountryFlag, getCountryName } from '../../data/wareraCountries';
 import { getCompanyTheme } from '../../data/companyThemes';
-import CountryFlagBadge from '../common/CountryFlagBadge';
+import UserProfileCard from '../common/UserProfileCard';
+import { openUserProfile } from '../../services/userProfileStore';
 import { isCompanyDisabled } from '../../data/marketMath';
 
 const PIPELINE_META = {
@@ -58,112 +59,6 @@ export function getCompanyRowGradient(company) {
     return 'opacity-60 saturate-40 bg-slate-100/90 hover:opacity-85 border-b border-slate-300 text-slate-500 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]';
   }
   return getCompanyTheme(company).rowGradient;
-}
-
-/**
- * User / Portfolio Owner FIFA Trading Card Component
- * Order: Image -> Name -> Level -> Country -> Current Location -> Total Net Worth.
- * Contrast: Deep emerald / crimson for past 1h change with clear readability on gold.
- */
-function militaryRankName(level) {
-  if (!level || level < 1) return '—';
-  if (level === 117) return 'Commander';
-  if (level === 118) return 'High Commander';
-  if (level === 119) return 'Chief Commander';
-  if (level === 120) return 'Supreme Commander';
-  const tiers = [
-    [1, 'Initiate'], [5, 'Trainee'], [9, 'Recruit'], [13, 'Cadet'], [17, 'Private'],
-    [21, 'Trooper'], [25, 'Specialist'], [29, 'Corporal'], [33, 'Sergeant'], [37, 'Vanguard'],
-    [41, 'Operative'], [45, 'Petty Officer'], [49, 'Chief'], [53, 'Warrant Officer'], [57, 'Ensign'],
-    [61, 'Lieutenant'], [65, 'Captain'], [69, 'Major'], [73, 'Lt. Colonel'], [77, 'Colonel'],
-    [81, 'Brigadier'], [85, 'Commodore'], [89, 'Marshal'], [93, 'Rear Admiral'], [97, 'Vice Admiral'],
-    [101, 'Admiral'], [105, 'Lt. General'], [111, 'General']
-  ];
-  let base = 1;
-  let name = 'Initiate';
-  for (const [lvl, n] of tiers) {
-    if (level >= lvl) { base = lvl; name = n; } else break;
-  }
-  const offset = level - base;
-  const maxStars = (name === 'Lt. General' || name === 'General') ? 5 : 3;
-  if (offset <= 0 || offset > maxStars) return name;
-  return `${offset}\u2605 ${name}`;
-}
-
-function UserFifaCard({
-  avatar,
-  name,
-  level,
-  countryFlag,
-  countryName,
-  currentLocation,
-  militaryRank,
-  countryCode
-}) {
-  return (
-    <div 
-      className="rounded-2xl p-3.5 sm:p-4 border-2 border-[#fced9a] ring-1 ring-[#875c12]/40 select-none transition-all duration-300 hover:brightness-105 flex flex-col justify-between opacity-100 shadow-[0_12px_30px_rgba(0,0,0,0.12)] hover:shadow-[0_16px_36px_rgba(0,0,0,0.16)] w-full h-full"
-      style={{
-        background: 'linear-gradient(160deg, #f7e7a3 0%, #ecd077 18%, #dbb048 42%, #c9992c 68%, #b3801a 88%, #9c6c10 100%)'
-      }}
-    >
-      {/* 1. Image (Clean, unobstructed) */}
-      <div className="w-24 h-28 mx-auto rounded-xl overflow-hidden p-0.5 border border-[#8a6316]/60 shadow-md mt-0.5 bg-gradient-to-b from-[#fceda2] to-[#875c12] relative">
-        {avatar ? (
-          <img 
-            src={avatar} 
-            alt={name} 
-            className="w-full h-full object-cover rounded-[8px]" 
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-              const fallback = e.currentTarget.parentElement?.querySelector('.avatar-fallback');
-              if (fallback) fallback.classList.remove('hidden');
-            }}
-          />
-        ) : null}
-        <div 
-          className={`avatar-fallback w-full h-full bg-slate-900 text-amber-300 font-extrabold text-3xl flex items-center justify-center rounded-[8px] ${avatar ? 'hidden' : ''}`}
-        >
-          {name ? name.charAt(0).toUpperCase() : 'U'}
-        </div>
-      </div>
-
-      {/* 2. Name */}
-      <div className="py-1 px-2.5 rounded-md bg-white/40 border border-[#8a6316]/30 text-center my-0.5 shadow-inner">
-        <span className="text-xs font-black uppercase text-[#241703] truncate block font-sans tracking-wide">
-          {name}
-        </span>
-      </div>
-
-      {/* 3. Level */}
-      <div className="flex items-center justify-center gap-1 py-0.5 px-2 bg-black/15 rounded-md border border-[#8a6316]/30 text-center mx-auto w-full max-w-[140px] shadow-xs my-0.5 font-mono">
-        <span className="text-[10px] font-extrabold text-[#241703] tracking-wider uppercase">
-          Level {level || 1}
-        </span>
-      </div>
-
-      {/* 4. Country (Flag + Full Country Name with waving flag colors) */}
-      <CountryFlagBadge
-        countryCode={countryCode}
-        countryFlag={countryFlag}
-        countryName={countryName}
-        className="mx-auto w-full max-w-[190px] my-0.5"
-      />
-
-      {/* 5. Current Location */}
-      <div className="flex items-center justify-center gap-1 py-0.5 px-2 bg-black/10 rounded-md border border-[#8a6316]/20 font-sans text-[10px] text-[#3a2503] font-bold truncate mx-auto w-full max-w-[240px] my-0.5">
-        <MapPin className="w-3 h-3 text-rose-700 shrink-0" />
-        <span className="truncate">{currentLocation}</span>
-      </div>
-
-      {/* 6. Military rank */}
-      <div className="flex items-center justify-center gap-1 py-0.5 px-2 bg-black/15 rounded-md border border-[#8a6316]/30 text-center mx-auto w-full max-w-[240px] my-0.5 font-mono">
-        <span className="text-[10px] font-extrabold text-[#241703] tracking-wider uppercase">
-          Military rank Lv {militaryRank || 0} · {militaryRankName(militaryRank || 0)}
-        </span>
-      </div>
-    </div>
-  );
 }
 
 // Clickable table heading: one click descends, the next ascends, the next clears.
@@ -606,9 +501,9 @@ export default function StockExchangeListing({
       {/* 1. TOP DASHBOARD: 3-PART UNIFIED LAYOUT (USER CARD LEFT, NET WORTH BREAKDOWN CENTER, OVERVIEW CARDS RIGHT) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
         
-        {/* LEFT: USER FIFA CARD */}
+        {/* LEFT: USER PROFILE CARD */}
         <div className="md:col-span-1 lg:col-span-3 flex flex-col h-full">
-          <UserFifaCard
+          <UserProfileCard
             avatar={ownerAvatar}
             name={ownerName}
             level={ownerLevel}
@@ -617,6 +512,20 @@ export default function StockExchangeListing({
             currentLocation={currentLocDisplay}
             militaryRank={user?.militaryRank}
             countryCode={ownerCountryCode}
+            className="w-full h-full cursor-pointer hover:brightness-105"
+            onClick={() => openUserProfile({
+              userId: user?._id || user?.id || user?.username || null,
+              hideLoadProfile: true,
+              user: {
+                ...(user || {}),
+                username: ownerName,
+                avatarUrl: ownerAvatar,
+                countryCode: ownerCountryCode,
+                countryName: ownerCountryName,
+                currentLocationName: currentLocDisplay,
+                leveling: user?.leveling || { level: ownerLevel }
+              }
+            })}
           />
         </div>
 
@@ -665,17 +574,6 @@ export default function StockExchangeListing({
                 </span>
               </div>
 
-              {/* Row 2: Change in past 1h below the total */}
-              <div className="flex justify-between items-center text-[11px] font-mono">
-                <span className="text-slate-400 font-sans text-[10px]">Hourly change:</span>
-                <div className="flex items-center gap-1.5">
-                  <span className={`font-bold ${hourlyStats.netWorthCoins > 0 ? 'text-emerald-600' : hourlyStats.netWorthCoins < 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                    {hourlyStats.netWorthCoins >= 0 ? '+' : ''}{hourlyStats.netWorthCoins.toFixed(1)} ({hourlyStats.netWorthPct >= 0 ? '+' : ''}{hourlyStats.netWorthPct.toFixed(2)}%)
-                  </span>
-                  <span className="text-slate-400 font-sans text-[10px]">past 1h</span>
-                </div>
-              </div>
-
               {/* Row 3: Breakdown entry on its own row */}
               <div className="flex justify-end pt-0.5">
                 <span className="text-[10px] text-purple-700 font-bold group-hover:text-purple-950 group-hover:underline font-mono inline-flex items-center gap-1">
@@ -707,12 +605,6 @@ export default function StockExchangeListing({
             <div className="text-sm sm:text-lg font-black font-mono text-slate-900 truncate">
               {(liveTotalNetWorth > 0 ? liveTotalNetWorth : marketOverview.totalValuation).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </div>
-            <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[9px] sm:text-[10px] font-mono leading-tight">
-              <span className={`font-bold ${hourlyStats.netWorthCoins > 0 ? 'text-emerald-500' : hourlyStats.netWorthCoins < 0 ? 'text-red-500' : 'text-blue-500'}`}>
-                {hourlyStats.netWorthCoins >= 0 ? '+' : ''}{hourlyStats.netWorthCoins.toFixed(1)} ({hourlyStats.netWorthPct >= 0 ? '+' : ''}{hourlyStats.netWorthPct.toFixed(2)}%)
-              </span>
-              <span className="text-slate-400 font-sans">past 1h</span>
-            </div>
           </div>
 
           {/* 2. Base Daily Revenue - Mint / Emerald Cream & White */}
@@ -735,10 +627,6 @@ export default function StockExchangeListing({
               {marketOverview.totalBaseGrossRevenue > 0 ? '+' : ''}{marketOverview.totalBaseGrossRevenue.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
               <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">/day</span>
             </div>
-            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
-              <span>Gross output</span>
-              <span className="text-slate-400 font-mono">Spot</span>
-            </div>
           </div>
 
           {/* 3. Labor Cost / PP - Ice / Sky Blue Cream & White */}
@@ -758,10 +646,6 @@ export default function StockExchangeListing({
             <div className="text-sm sm:text-lg font-black font-mono text-slate-900 truncate">
               {(marketOverview.totalCompanyProducedPp > 0 ? (marketOverview.totalBaseLaborExpense / marketOverview.totalCompanyProducedPp) : 0).toFixed(3)}
               <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">BTC/PP</span>
-            </div>
-            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
-              <span>Workforce rate</span>
-              <span className="text-slate-400 font-mono">Avg</span>
             </div>
           </div>
 
@@ -783,10 +667,6 @@ export default function StockExchangeListing({
               {marketOverview.totalBaseLaborExpense > 0 ? '-' : ''}{marketOverview.totalBaseLaborExpense.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
               <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">/day</span>
             </div>
-            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
-              <span>Emps: -{marketOverview.totalWorkerWages.toFixed(1)}</span>
-              <span className="text-slate-400 font-mono">Mgr: -{marketOverview.totalManagerCost.toFixed(1)}</span>
-            </div>
           </div>
 
           {/* 5. Base Daily Profit - Teal / Jade Cream & White */}
@@ -807,8 +687,7 @@ export default function StockExchangeListing({
               {marketOverview.baseDailyProfit >= 0 ? '+' : ''}{marketOverview.baseDailyProfit.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
               <span className="text-[9px] sm:text-[10px] font-normal text-slate-400 ml-0.5 sm:ml-1">/day</span>
             </div>
-            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
-              <span>Net profit</span>
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 leading-tight">
               <span className={`font-mono font-bold ${marketOverview.baseNetMarginPct > 0 ? 'text-emerald-500' : marketOverview.baseNetMarginPct < 0 ? 'text-red-500' : 'text-blue-500'}`}>{marketOverview.baseNetMarginPct.toFixed(1)}% margin</span>
             </div>
           </div>
@@ -831,8 +710,7 @@ export default function StockExchangeListing({
               <span>{activeCompanies.length}/{maxCompanySlots}</span>
               <span className="text-[9px] sm:text-[10px] font-normal text-slate-500">Companies</span>
             </div>
-            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 leading-tight">
-              <span>Enterprises</span>
+            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 leading-tight">
               {disabledCompanies.length > 0 ? (
                 <span className="text-slate-600 font-bold font-mono flex items-center gap-1">
                   <span>💔 {disabledCompanies.length} disabled</span>
@@ -863,9 +741,6 @@ export default function StockExchangeListing({
               <span className="px-1 py-0.5 text-[8.5px] sm:text-[9px] font-mono font-bold bg-orange-100/90 text-orange-950 rounded">
                 ~{Math.round(marketOverview.totalCompanyProducedPp / 1000)}k
               </span>
-            </div>
-            <div className="text-[9px] sm:text-[10px] text-slate-500 font-sans truncate leading-tight">
-              <span>Workforce yield</span>
             </div>
           </div>
 
@@ -909,9 +784,6 @@ export default function StockExchangeListing({
                   • 💔 {disabledCompanies.length} disabled
                 </span>
               )}
-            </span>
-            <span className="hidden sm:inline-block text-[11px] font-mono text-slate-400">
-              • Operational balance sheet
             </span>
           </div>
 

@@ -3,6 +3,7 @@ import { Loader2, Plus, Search, Trash2, UserRound } from 'lucide-react';
 import { getCountryFlag, resolveCountry } from '../../data/wareraCountries';
 import { loadPlayerDossier, playerName, searchCitizens, skillLevel, summarizePlayer } from '../../services/playerCompare';
 import { trackLoading } from '../../services/loadingStore';
+import { openUserProfile } from '../../services/userProfileStore';
 import { useTheme } from '../../context/ThemeContext';
 
 function num(value) {
@@ -56,13 +57,19 @@ function PlayerCard({ dossier, loading, label, onRemove }) {
   const country = playerCountry(user);
   return (
     <div className="border border-slate-200 rounded-xl p-3 bg-white flex items-center gap-2.5 min-w-0">
-      <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 shrink-0 flex items-center justify-center">
+      <button
+        type="button"
+        disabled={!user || loading}
+        onClick={() => user && openUserProfile({ userId: user._id || user.id, user })}
+        title={user ? `View ${playerName(user)}'s profile` : ''}
+        className={`w-10 h-10 rounded-full overflow-hidden bg-slate-100 shrink-0 flex items-center justify-center ${user && !loading ? 'cursor-pointer hover:ring-2 hover:ring-amber-300' : ''}`}
+      >
         {user?.avatarUrl ? (
           <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
         ) : (
           <UserRound className="w-5 h-5 text-slate-400" />
         )}
-      </div>
+      </button>
       <div className="min-w-0 flex-1">
         <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</div>
         {loading ? (
@@ -71,7 +78,17 @@ function PlayerCard({ dossier, loading, label, onRemove }) {
           </div>
         ) : (
           <>
-            <div className="text-sm font-black text-slate-900 truncate">{user ? playerName(user) : 'No player yet'}</div>
+            <div className="text-sm font-black text-slate-900 truncate">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => openUserProfile({ userId: user._id || user.id, user })}
+                  className="text-left max-w-full truncate hover:text-amber-700 hover:underline underline-offset-2"
+                >
+                  {playerName(user)}
+                </button>
+              ) : 'No player yet'}
+            </div>
             <div className="text-[10px] text-slate-500 font-mono truncate">
               {user ? `${country.flag} ${country.name} · Lv. ${user.leveling?.level ?? '?'}` : 'Search a name below'}
             </div>
@@ -351,7 +368,15 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                 <th className="text-left px-3 py-2">Metric</th>
                 {dossiers.map((dossier, index) => (
                   <th key={index} className="text-right px-3 py-2 whitespace-nowrap">
-                    {dossier?.user ? playerName(dossier.user) : `Player ${index + 1}`}
+                    {dossier?.user ? (
+                      <button
+                        type="button"
+                        onClick={() => openUserProfile({ userId: dossier.user._id || dossier.user.id, user: dossier.user })}
+                        className="hover:text-amber-700 hover:underline underline-offset-2"
+                      >
+                        {playerName(dossier.user)}
+                      </button>
+                    ) : `Player ${index + 1}`}
                   </th>
                 ))}
               </tr>

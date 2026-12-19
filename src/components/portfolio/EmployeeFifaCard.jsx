@@ -20,6 +20,7 @@ import { resolveCountry, getCountryFlag, getCountryName } from '../../data/warer
 import { getTraitInfo } from '../../data/employeeTraits';
 import { getWorkerRatePerPp, getWorkerIndividualBonusBreakdown } from '../../data/marketMath';
 import { getCountryFlagTheme } from '../../data/countryFlagColors';
+import { openUserProfile } from '../../services/userProfileStore';
 
 /**
  * Show a game number in a short form. The game sends long decimals such as
@@ -854,7 +855,32 @@ export default function EmployeeFifaCard({
                       <div className="flex justify-between items-center">
                         <span className="flex items-center gap-1.5">
                           <span className="text-xs">👔</span>
-                          <span>Facility Manager{company?.manager?.username ? ` (${company.manager.username})` : ''}</span>
+                          <span>
+                            Facility Manager
+                            {company?.manager?.username ? (
+                              <>
+                                {' ('}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openUserProfile({
+                                      userId: company.manager.userId,
+                                      user: {
+                                        username: company.manager.username,
+                                        avatarUrl: company.manager.avatarUrl
+                                      },
+                                      managementLevel: company.manager.managementLevel
+                                    });
+                                  }}
+                                  className="underline underline-offset-2 hover:text-amber-800"
+                                >
+                                  {company.manager.username}
+                                </button>
+                                {')'}
+                              </>
+                            ) : ''}
+                          </span>
                         </span>
                         <strong className="text-emerald-950 font-black">
                           +{shortStat(resolvedFacilityManagerBonus)}%

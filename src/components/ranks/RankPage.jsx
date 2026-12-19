@@ -20,6 +20,9 @@ import {
   snapshotWorkers
 } from '../../services/rankEngine';
 import { ensureNames, useCountryRank } from '../../services/rankStore';
+import { openUserProfile } from '../../services/userProfileStore';
+import { trackLoading } from '../../services/loadingStore';
+import LoadingToast from '../common/LoadingToast';
 import { useCountryNetWorth } from '../../services/netWorthStore';
 import { getCountryFlag } from '../../data/wareraCountries';
 import { WARERA_COUNTRIES } from '../../data/wareraCountriesData';
@@ -465,12 +468,15 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   };
 
   const handleOpenPlayerClick = (playerId) => {
-    if (!playerId || !onOpenPlayer || playerOpening) return;
+    if (!playerId) return;
     setLinkError('');
-    setPlayerOpening(playerId);
-    Promise.resolve(onOpenPlayer(playerId))
-      .catch((err) => setLinkError(err?.message || 'Could not open this player.'))
-      .finally(() => setPlayerOpening(null));
+    openUserProfile({
+      userId: playerId,
+      user: {
+        username: playerName(playerId),
+        avatarUrl: playerAvatar(playerId)
+      }
+    });
   };
 
   // Workers open the same details popup as in the portfolio. The rank scan
@@ -505,7 +511,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     setWorkerDetails({ worker: fallbackWorker, company: fallbackCompany });
     setWorkerLoadingId(row.id);
     try {
-      const full = await api.getCompanyFull(row.companyId);
+      const full = await trackLoading('Loading worker…', () => api.getCompanyFull(row.companyId));
       if (!full) return;
       const fullWorker = (full.employees || []).find((e) => (
         (row.id && (e._id === row.id || e.id === row.id)) || (row.name && e.name === row.name)
@@ -1289,6 +1295,19 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
 
 
       </div>
+
+      {scanning && (
+        <LoadingToast
+          avatarUrl={currentUser?.avatarUrl}
+          username={currentUser?.username}
+          label={
+            progress.phase === 'citizens'
+              ? `Reading citizens… ${progress.total.toLocaleString()}`
+              : `Scanning ${progress.done.toLocaleString()} / ${progress.total.toLocaleString()} citizens`
+          }
+          progress={progress.phase === 'citizens' ? 4 : progressPct}
+        />
+      )}
 
       {workerDetails ? (
         <WorkerDetailPopup

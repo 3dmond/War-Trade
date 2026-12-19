@@ -94,6 +94,92 @@ const METRIC_TABS = [
   { id: 'staff', label: 'Staff Deployment' },
 ];
 
+// Each breakdown uses the same colour theme as its summary card in the
+// portfolio, so the active section and its highlight always match.
+const METRIC_THEMES = {
+  valuation: {
+    accent: '#f59e0b',
+    headerBg: 'bg-gradient-to-r from-amber-100/80 via-amber-50/60 to-white',
+    tabsBg: 'bg-amber-50/50',
+    bodyBg: 'bg-amber-50/20',
+    titleText: 'text-amber-950',
+    tabActive: 'bg-amber-100 text-amber-950 font-bold border-amber-400 shadow-xs',
+    dotActive: 'bg-amber-500'
+  },
+  revenue: {
+    accent: '#10b981',
+    headerBg: 'bg-gradient-to-r from-emerald-100/80 via-emerald-50/60 to-white',
+    tabsBg: 'bg-emerald-50/50',
+    bodyBg: 'bg-emerald-50/20',
+    titleText: 'text-emerald-950',
+    tabActive: 'bg-emerald-100 text-emerald-950 font-bold border-emerald-400 shadow-xs',
+    dotActive: 'bg-emerald-500'
+  },
+  rawCosts: {
+    accent: '#ef4444',
+    headerBg: 'bg-gradient-to-r from-red-100/80 via-red-50/60 to-white',
+    tabsBg: 'bg-red-50/50',
+    bodyBg: 'bg-red-50/20',
+    titleText: 'text-red-950',
+    tabActive: 'bg-red-100 text-red-950 font-bold border-red-400 shadow-xs',
+    dotActive: 'bg-red-500'
+  },
+  rawSupply: {
+    accent: '#0ea5e9',
+    headerBg: 'bg-gradient-to-r from-sky-100/80 via-sky-50/60 to-white',
+    tabsBg: 'bg-sky-50/50',
+    bodyBg: 'bg-sky-50/20',
+    titleText: 'text-sky-950',
+    tabActive: 'bg-sky-100 text-sky-950 font-bold border-sky-400 shadow-xs',
+    dotActive: 'bg-sky-500'
+  },
+  salaries: {
+    accent: '#f43f5e',
+    headerBg: 'bg-gradient-to-r from-rose-100/80 via-rose-50/60 to-white',
+    tabsBg: 'bg-rose-50/50',
+    bodyBg: 'bg-rose-50/20',
+    titleText: 'text-rose-950',
+    tabActive: 'bg-rose-100 text-rose-950 font-bold border-rose-400 shadow-xs',
+    dotActive: 'bg-rose-500'
+  },
+  profit: {
+    accent: '#14b8a6',
+    headerBg: 'bg-gradient-to-r from-teal-100/80 via-teal-50/60 to-white',
+    tabsBg: 'bg-teal-50/50',
+    bodyBg: 'bg-teal-50/20',
+    titleText: 'text-teal-950',
+    tabActive: 'bg-teal-100 text-teal-950 font-bold border-teal-400 shadow-xs',
+    dotActive: 'bg-teal-500'
+  },
+  production: {
+    accent: '#3b82f6',
+    headerBg: 'bg-gradient-to-r from-blue-100/80 via-blue-50/60 to-white',
+    tabsBg: 'bg-blue-50/50',
+    bodyBg: 'bg-blue-50/20',
+    titleText: 'text-blue-950',
+    tabActive: 'bg-blue-100 text-blue-950 font-bold border-blue-400 shadow-xs',
+    dotActive: 'bg-blue-500'
+  },
+  pp: {
+    accent: '#f97316',
+    headerBg: 'bg-gradient-to-r from-orange-100/80 via-orange-50/60 to-white',
+    tabsBg: 'bg-orange-50/50',
+    bodyBg: 'bg-orange-50/20',
+    titleText: 'text-orange-950',
+    tabActive: 'bg-orange-100 text-orange-950 font-bold border-orange-400 shadow-xs',
+    dotActive: 'bg-orange-500'
+  },
+  staff: {
+    accent: '#8b5cf6',
+    headerBg: 'bg-gradient-to-r from-violet-100/80 via-violet-50/60 to-white',
+    tabsBg: 'bg-violet-50/50',
+    bodyBg: 'bg-violet-50/20',
+    titleText: 'text-violet-950',
+    tabActive: 'bg-violet-100 text-violet-950 font-bold border-violet-400 shadow-xs',
+    dotActive: 'bg-violet-500'
+  }
+};
+
 export default function MetricBreakdownModal({
   isOpen = false,
   activeMetric = 'valuation',
@@ -669,8 +755,7 @@ export default function MetricBreakdownModal({
 
   if (!isOpen) return null;
 
-  const currentTab = METRIC_TABS.find(t => t.id === activeMetric) || METRIC_TABS[0];
-  const modalTitle = `${currentTab.label} Breakdown`;
+  const metricTheme = METRIC_THEMES[activeMetric] || METRIC_THEMES.valuation;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-xs transition-opacity animate-fade-in font-sans">
@@ -684,19 +769,22 @@ export default function MetricBreakdownModal({
       {/* Modal Container (Clean, White, Structured) */}
       <div className="relative w-full max-w-5xl max-h-[92vh] bg-white border border-slate-300 shadow-2xl flex flex-col z-10 overflow-hidden text-slate-900">
         
-        {/* Header - White, Simple, Straight to the Point */}
-        <div className="px-5 py-4 bg-white border-b border-slate-200 flex items-center justify-end">
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
-            title="Close breakdown (Esc)"
-          >
-            <X className="w-6 h-6" strokeWidth={2.5} />
-          </button>
-        </div>
+        {/* Section theme accent line */}
+        <div
+          className="h-1.5 w-full shrink-0"
+          style={{ background: `linear-gradient(90deg, ${metricTheme.accent}, transparent)` }}
+        />
 
-        {/* Modal Metric Tabs Selector - Simple White & Slate */}
-        <div className="bg-slate-50 px-4 py-3 border-b border-slate-200">
+        <button
+          onClick={onClose}
+          className="absolute right-3 top-3 z-20 p-1.5 rounded-lg bg-white/90 border border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-white transition-colors cursor-pointer shadow-xs"
+          title="Close breakdown (Esc)"
+        >
+          <X className="w-5 h-5" strokeWidth={2.5} />
+        </button>
+
+        {/* Modal Metric Tabs Selector themed to the active card */}
+        <div className={`px-4 pt-3 pb-3 pr-12 border-b border-slate-200 ${metricTheme.tabsBg}`}>
           <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-mono">
             {METRIC_TABS.map(tab => {
               const isActive = tab.id === activeMetric;
@@ -705,8 +793,8 @@ export default function MetricBreakdownModal({
                   key={tab.id}
                   onClick={() => onChangeMetric(tab.id)}
                   className={`px-4 py-2 whitespace-nowrap transition-colors cursor-pointer border rounded ${
-                    isActive 
-                      ? 'bg-slate-900 text-white font-bold border-slate-900' 
+                    isActive
+                      ? metricTheme.tabActive
                       : 'bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
                   }`}
                 >
@@ -719,14 +807,14 @@ export default function MetricBreakdownModal({
             {METRIC_TABS.map(tab => (
               <span
                 key={tab.id}
-                className={`w-1.5 h-1.5 rounded-full ${tab.id === activeMetric ? 'bg-slate-900' : 'bg-slate-300'}`}
+                className={`w-1.5 h-1.5 rounded-full ${tab.id === activeMetric ? metricTheme.dotActive : 'bg-slate-300'}`}
               />
             ))}
           </div>
         </div>
 
         {/* Modal Body / Scrollable Content Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-white">
+        <div className={`flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 ${metricTheme.bodyBg}`}>
 
           {/* 1. PORTFOLIO VALUATION BREAKDOWN */}
           {activeMetric === 'valuation' && (

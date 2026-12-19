@@ -3,6 +3,28 @@ import { User, LogOut, Menu, X, LineChart, Briefcase, ChevronRight, Trophy, Refr
 import { useTheme } from '../../context/ThemeContext';
 import ThemeToggle from '../common/ThemeToggle';
 
+// Profile picture for the account menu. Falls back to the first letter when the
+// player has no picture or the picture fails to load.
+function HeaderAvatar({ userData, wrapperClass = '', textClass = 'text-xs' }) {
+  const [failed, setFailed] = useState(false);
+  const url = userData?.avatarUrl || userData?.profilePicture || '';
+  const initial = (userData?.username || '?').charAt(0).toUpperCase();
+  return (
+    <div className={`rounded-full overflow-hidden flex items-center justify-center shrink-0 ${wrapperClass}`}>
+      {url && !failed ? (
+        <img
+          src={url}
+          alt={userData?.username || 'Profile'}
+          className="w-full h-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className={`font-black leading-none ${textClass}`}>{initial}</span>
+      )}
+    </div>
+  );
+}
+
 export default function Header({
   userData,
   onOpenSyncModal,
@@ -184,9 +206,11 @@ export default function Header({
               aria-expanded={isMobileProfileOpen}
             >
               {userData?.username ? (
-                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 flex items-center justify-center text-xs font-black shadow-xs ring-2 ring-white">
-                  {userData.username.charAt(0).toUpperCase()}
-                </div>
+                <HeaderAvatar
+                  userData={userData}
+                  wrapperClass="w-7 h-7 bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 shadow-xs ring-2 ring-white"
+                  textClass="text-xs"
+                />
               ) : (
                 <User className="w-5 h-5 text-slate-700" />
               )}
@@ -199,9 +223,11 @@ export default function Header({
                   <div className="space-y-3">
                     {/* User Identity Header */}
                     <div className="flex items-center space-x-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 flex items-center justify-center text-sm font-black shadow-xs">
-                        {userData.username.charAt(0).toUpperCase()}
-                      </div>
+                      <HeaderAvatar
+                        userData={userData}
+                        wrapperClass="w-10 h-10 bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 shadow-xs"
+                        textClass="text-sm"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="font-black text-slate-900 text-sm truncate font-sans">
                           @{userData.username}
@@ -351,9 +377,11 @@ export default function Header({
                   className="flex items-center space-x-2 px-3 py-1.5 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 transition font-mono font-medium"
                   title="Profile menu"
                 >
-                  <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">
-                    {userData.username.charAt(0).toUpperCase()}
-                  </div>
+                  <HeaderAvatar
+                    userData={userData}
+                    wrapperClass="w-5 h-5 bg-emerald-100 text-emerald-700"
+                    textClass="text-[10px]"
+                  />
                   <span>@{userData.username}</span>
                   <span className="text-slate-500 text-[10px]">Lv.{userData.leveling?.level || 1}</span>
                 </button>
@@ -361,9 +389,11 @@ export default function Header({
                 {isDesktopProfileOpen && (
                   <div className="absolute right-0 top-12 w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl p-3 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="flex items-center space-x-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 mb-2">
-                      <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 flex items-center justify-center text-sm font-black shadow-xs">
-                        {userData.username.charAt(0).toUpperCase()}
-                      </div>
+                      <HeaderAvatar
+                        userData={userData}
+                        wrapperClass="w-9 h-9 bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 shadow-xs"
+                        textClass="text-sm"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="font-black text-slate-900 text-sm truncate font-sans">
                           @{userData.username}

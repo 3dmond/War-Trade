@@ -4,6 +4,7 @@ import { X, Plus, Minus } from 'lucide-react';
 import { RECIPES } from '../../data/gameData';
 import { getCompanyTheme } from '../../data/companyThemes';
 import { buildCompanyBreakdown } from '../../services/rankEngine';
+import { openUserProfile } from '../../services/userProfileStore';
 
 const ITEM_NAMES = RECIPES.reduce((acc, r) => {
   acc[r.id] = r.name;
@@ -350,11 +351,11 @@ function ProductCompaniesModal({ productCode, rows, color, companyName, playerNa
                         )}
                       </span>
                       <span className="min-w-0">
-                        {onOpenPlayer && c.ownerId ? (
+                        {c.ownerId ? (
                           <button
                             type="button"
-                            onClick={() => onOpenPlayer(c.ownerId)}
-                            title={`Open ${owner}'s profile`}
+                            onClick={() => openUserProfile({ userId: c.ownerId, user: { username: owner } })}
+                            title={`View ${owner}'s profile`}
                             className="max-w-full truncate text-left text-slate-700 hover:text-amber-700 hover:underline underline-offset-2"
                           >
                             {owner}
@@ -464,7 +465,7 @@ function LossCompaniesModal({ rows, companyName, playerName, onClose, onOpenComp
                     <div key={c.id} className="grid grid-cols-[34px_1fr_1fr_70px_92px_100px_100px] items-center gap-2 px-2 py-1.5 text-[11px]">
                       <span className="font-mono text-slate-400">{index + 1}</span>
                       <span className="min-w-0">{onOpenCompany ? <button type="button" onClick={() => onOpenCompany(c.id)} className="max-w-full truncate text-left font-bold text-slate-900 hover:text-amber-700 hover:underline underline-offset-2">{name}</button> : <span className="block truncate font-bold text-slate-900">{name}</span>}</span>
-                      <span className="min-w-0">{onOpenPlayer && c.ownerId ? <button type="button" onClick={() => onOpenPlayer(c.ownerId)} className="max-w-full truncate text-left text-slate-700 hover:text-amber-700 hover:underline underline-offset-2">{owner}</button> : <span className="block truncate text-slate-700">{owner}</span>}</span>
+                      <span className="min-w-0">{c.ownerId ? <button type="button" onClick={() => openUserProfile({ userId: c.ownerId, user: { username: owner } })} className="max-w-full truncate text-left text-slate-700 hover:text-amber-700 hover:underline underline-offset-2">{owner}</button> : <span className="block truncate text-slate-700">{owner}</span>}</span>
                       <span className="text-right font-mono text-slate-600 tabular-nums">{fmtInt(c.workerCount)}</span>
                       <span className="text-right font-mono text-slate-700 tabular-nums">{fmt(c.dailyPp, 1)}</span>
                       <span className={`text-right font-mono tabular-nums ${moneyTone(c.dailyValue)}`}>{fmt(c.dailyValue)}</span>

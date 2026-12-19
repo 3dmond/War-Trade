@@ -19,6 +19,7 @@ import { getTraitInfo } from '../../data/employeeTraits';
 import { getWorkerIndividualBonusBreakdown } from '../../data/marketMath';
 import { getCountryFlag, getCountryName } from '../../data/wareraCountries';
 import GoldCoin from '../common/GoldCoin';
+import { openUserProfile } from '../../services/userProfileStore';
 
 /**
  * Gender aware "no profile picture" icon: a plain silhouette with no plate.
@@ -474,14 +475,19 @@ function ManagerDetailPopup({ manager, managerPay, company, onClose, onOpenPlaye
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <h4 className="text-sm font-extrabold text-slate-900 font-sans truncate">
-              {onOpenPlayer && manager?.userId ? (
+              {manager?.userId ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    onClose?.();
-                    onOpenPlayer(manager.userId);
-                  }}
-                  title="Open player profile"
+                  onClick={() => openUserProfile({
+                    userId: manager.userId,
+                    user: {
+                      ...manager,
+                      username: manager.username || manager.name,
+                      avatarUrl: manager.avatarUrl
+                    },
+                    managementLevel: manager.managementLevel
+                  })}
+                  title="View player profile"
                   className="hover:text-amber-700 hover:underline underline-offset-2"
                 >
                   {manager?.username || manager?.name || 'Facility Manager'}
@@ -555,7 +561,22 @@ export default function CompanyWorkforce({ workers = [], manager = null, manager
               title="Open facility manager details"
             >
               <ProfileAvatar avatarUrl={manager?.avatarUrl} gender={manager.gender || 'male'} size={64} />
-              <span className="mt-2 max-w-[120px] text-[10px] sm:text-[11px] font-bold text-slate-800 font-sans truncate">
+              <span
+                onClick={(e) => {
+                  if (!manager?.userId) return;
+                  e.stopPropagation();
+                  openUserProfile({
+                    userId: manager.userId,
+                    user: {
+                      ...manager,
+                      username: manager.username || manager.name,
+                      avatarUrl: manager.avatarUrl
+                    },
+                    managementLevel: manager.managementLevel
+                  });
+                }}
+                className={`mt-2 max-w-[120px] text-[10px] sm:text-[11px] font-bold text-slate-800 font-sans truncate ${manager?.userId ? 'cursor-pointer hover:text-amber-700 hover:underline underline-offset-2' : ''}`}
+              >
                 {manager.username || manager.name || 'Facility Manager'}
               </span>
               <span className="mt-0.5 text-[10px] font-mono font-bold text-amber-700">
