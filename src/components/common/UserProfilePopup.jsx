@@ -52,17 +52,25 @@ async function resolveProfile(payload) {
   countryCode = countryCode || resolvedCountry?.code || null;
   countryName = countryName || resolvedCountry?.name || (countryCode ? getCountryName(countryCode) : null) || countryCode;
 
-  // Current location, with the home region as fallback.
-  let currentLocation = formatRegion({
-    name: user.currentLocationName,
-    countryCode: user.currentCountryCode
-  });
-  if (!currentLocation && user.location) {
-    if (typeof user.location === 'string' && HEX_ID.test(user.location)) {
-      const r = await api.getRegionById(user.location).catch(() => null);
-      currentLocation = formatRegion(r);
-    } else if (typeof user.location === 'string') {
-      currentLocation = user.location;
+  // Current location. While travel is off in the game, `user.location` is
+  // frozen at the last place visited, so show the home region instead.
+  const movementEnabled = await api.isMovementEnabled();
+  let currentLocation = null;
+  if (movementEnabled) {
+    currentLocation = formatRegion({
+      name: user.currentLocationName,
+      countryCode: user.currentCountryCode
+    });
+    if (!currentLocation && user.location) {
+      if (typeof user.location === 'string' && HEX_ID.test(user.location)) {
+        const r = await api.getRegionById(user.location).catch(() => null);
+        currentLocation = formatRegion(r);
+      } else if (typeof user.location === 'string') {
+        currentLocation = user.location;
+      }
+    }
+    if (!currentLocation && user.currentLocationData) {
+      currentLocation = formatRegion(user.currentLocationData);
     }
   }
   if (!currentLocation) {
@@ -78,9 +86,6 @@ async function resolveProfile(payload) {
     } else if (typeof user.region === 'string') {
       currentLocation = user.region;
     }
-  }
-  if (!currentLocation && user.currentLocationData) {
-    currentLocation = formatRegion(user.currentLocationData);
   }
   if (!currentLocation) currentLocation = countryName || 'Unknown location';
 

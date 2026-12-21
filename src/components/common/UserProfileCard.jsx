@@ -110,7 +110,7 @@ export default function UserProfileCard({
 
       {/* 5. Current Location */}
       <div className="flex items-center justify-center gap-1.5 py-1 px-2.5 bg-black/10 rounded-md border border-[#8a6316]/20 font-sans text-[10px] text-[#3a2503] font-bold min-w-0">
-        <MapPin className="w-3.5 h-3.5 text-red-700 shrink-0" />
+        <MapPin className="w-3.5 h-3.5 text-[#8B0000] shrink-0" />
         <span className="truncate">{currentLocation || 'Unknown location'}</span>
       </div>
 

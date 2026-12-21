@@ -237,6 +237,7 @@ export default function StockExchangeListing({
   useEffect(() => {
     let isMounted = true;
     const jobs = [];
+    setResolvedCurrentLoc(null);
 
     if (user?.country && /^[a-f\d]{24}$/i.test(user.country)) {
       jobs.push(api.getCountryById(user.country).then(c => {
@@ -259,15 +260,20 @@ export default function StockExchangeListing({
       }).catch(() => {}));
     }
 
-    if (user?.currentLocationName) {
-      setResolvedCurrentLoc(`${user.currentLocationName}${user.currentCountryCode ? ` (${user.currentCountryCode})` : ''}`);
-    } else if (user?.location && /^[a-f\d]{24}$/i.test(user.location)) {
-      jobs.push(api.getRegionById(user.location).then(r => {
-        if (isMounted && r) {
-          setResolvedCurrentLoc(`${r.name || 'Regional Sector'}${r.countryCode ? ` (${r.countryCode.toUpperCase()})` : ''}`);
-        }
-      }).catch(() => {}));
-    }
+    // Travel is off in the game, so the recorded travel location is stale.
+    // Show the home region instead while travel is off.
+    jobs.push(api.isMovementEnabled().then((movementEnabled) => {
+      if (!isMounted || !movementEnabled) return;
+      if (user?.currentLocationName) {
+        setResolvedCurrentLoc(`${user.currentLocationName}${user.currentCountryCode ? ` (${user.currentCountryCode})` : ''}`);
+      } else if (user?.location && /^[a-f\d]{24}$/i.test(user.location)) {
+        return api.getRegionById(user.location).then(r => {
+          if (isMounted && r) {
+            setResolvedCurrentLoc(`${r.name || 'Regional Sector'}${r.countryCode ? ` (${r.countryCode.toUpperCase()})` : ''}`);
+          }
+        }).catch(() => {});
+      }
+    }).catch(() => {}));
 
     Promise.allSettled(jobs).then(() => {
       if (isMounted && !initialReadyNotifiedRef.current) {
@@ -287,12 +293,7 @@ export default function StockExchangeListing({
     return null;
   });
 
-  const [resolvedCurrentLoc, setResolvedCurrentLoc] = useState(() => {
-    if (user?.currentLocationName) {
-      return `${user.currentLocationName}${user.currentCountryCode ? ` (${user.currentCountryCode})` : ''}`;
-    }
-    return null;
-  });
+  const [resolvedCurrentLoc, setResolvedCurrentLoc] = useState(null);
 
 
   const homeRegionDisplay = resolvedHomeRegion 
