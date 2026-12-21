@@ -21,13 +21,21 @@ async function resolveProfile(payload) {
   let user = { ...initial };
   const userId = payload.userId || initial._id || initial.id || null;
 
-  // Read the full profile when the card fields are not known yet.
+  // Read the full profile on every open so the current location is fresh.
   if (userId) {
-    const missingCore = !user.leveling || user.militaryRank === undefined || !user.country || !user.location;
-    if (missingCore) {
-      const full = await api.getUserById(userId).catch(() => null);
-      const lite = full ? null : await api.getUserLite(userId).catch(() => null);
-      if (full || lite) user = { ...user, ...(full || lite) };
+    const full = await api.getUserById(userId).catch(() => null);
+    const lite = full ? null : await api.getUserLite(userId).catch(() => null);
+    if (full) {
+      user = {
+        ...user,
+        ...full,
+        currentLocationName: undefined,
+        currentLocationData: undefined,
+        homeRegionName: undefined,
+        homeCountryCode: undefined
+      };
+    } else if (lite) {
+      user = { ...user, ...lite };
     }
   }
 
@@ -52,26 +60,25 @@ async function resolveProfile(payload) {
   countryCode = countryCode || resolvedCountry?.code || null;
   countryName = countryName || resolvedCountry?.name || (countryCode ? getCountryName(countryCode) : null) || countryCode;
 
-  // Current location. While travel is off in the game, `user.location` is
-  // frozen at the last place visited, so show the home region instead.
-  const movementEnabled = await api.isMovementEnabled();
+  // Current location. `user.location` is where the player is now; `region` is
+  // the home region and is only a fallback when `location` is missing.
   let currentLocation = null;
-  if (movementEnabled) {
+  if (user.location) {
+    if (typeof user.location === 'string' && HEX_ID.test(user.location)) {
+      const r = await api.getRegionById(user.location).catch(() => null);
+      currentLocation = formatRegion(r);
+    } else if (typeof user.location === 'string') {
+      currentLocation = user.location;
+    }
+  }
+  if (!currentLocation) {
     currentLocation = formatRegion({
       name: user.currentLocationName,
       countryCode: user.currentCountryCode
     });
-    if (!currentLocation && user.location) {
-      if (typeof user.location === 'string' && HEX_ID.test(user.location)) {
-        const r = await api.getRegionById(user.location).catch(() => null);
-        currentLocation = formatRegion(r);
-      } else if (typeof user.location === 'string') {
-        currentLocation = user.location;
-      }
-    }
-    if (!currentLocation && user.currentLocationData) {
-      currentLocation = formatRegion(user.currentLocationData);
-    }
+  }
+  if (!currentLocation && user.currentLocationData) {
+    currentLocation = formatRegion(user.currentLocationData);
   }
   if (!currentLocation) {
     currentLocation = formatRegion({

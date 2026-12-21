@@ -677,31 +677,6 @@ export class WarEraService {
     }
   }
 
-  /**
-   * True while map travel is on in the game. Travel was turned off in v0.28,
-   * so `user.location` is frozen at the last region a player visited and is
-   * stale. If the config cannot be read, assume travel is off.
-   */
-  async isMovementEnabled() {
-    const now = Date.now();
-    if (this._movementEnabled !== undefined && (now - (this._movementFetchedAt || 0)) < 300000) {
-      return this._movementEnabled;
-    }
-    if (!this._movementPromise) {
-      this._movementPromise = this.callTrpc('gameConfig.getGameConfig', {}, { noInput: true })
-        .then((config) => Boolean(config?.mapTravel?.movementEnabled === true))
-        .catch(() => false)
-        .then((enabled) => {
-          this._movementEnabled = enabled;
-          this._movementFetchedAt = Date.now();
-          this._movementPromise = null;
-          return enabled;
-        });
-    }
-    return this._movementPromise;
-  }
-
-
   // workOffer.getById removed in v0.27 — work offers replaced by embedded employee system
 
   async getCompanyProductionBonus(companyId) {
@@ -1170,10 +1145,10 @@ export class WarEraService {
     // for the location lookups.
     const companiesPromise = this.getUserCompanies(userId, userProfile);
     try {
-      const movementEnabled = await this.isMovementEnabled();
+      // `user.location` is where the player is now. `user.region` is the home region.
       const [homeRegionData, currentLocationData, userCountryData] = await Promise.all([
         userProfile.region ? this.getRegionById(userProfile.region) : null,
-        movementEnabled && userProfile.location ? this.getRegionById(userProfile.location) : null,
+        userProfile.location ? this.getRegionById(userProfile.location) : null,
         userProfile.country ? this.getCountryById(userProfile.country) : null
       ]);
 
