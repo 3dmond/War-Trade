@@ -16,17 +16,6 @@ const GOOD_PAIR = new Set([
 const QUIT = new Set(['anchor', 'flightRisk']);
 const QUIT_LINE = 30;
 const FLIGHT_LINE = 50;
-const OVERPAY_RATIO = 2;
-
-function round1(value) {
-  return Math.round((Number(value) || 0) * 10) / 10;
-}
-
-function fmtMoney(value) {
-  const n = typeof value === 'number' ? value : 0;
-  const sign = n < 0 ? '-' : '';
-  return `${sign}${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 function sum(list) {
   return list.reduce((total, n) => total + (Number(n) || 0), 0);
@@ -229,41 +218,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
-  // ---------- 6. Am I overpaying anyone? ----------
-  {
-    const byCompany = new Map();
-    active.forEach(({ w }) => {
-      if ((w.dailyPp || 0) <= 0 || (w.dailyWage || 0) <= 0) return;
-      const key = w.companyId;
-      if (!byCompany.has(key)) byCompany.set(key, []);
-      byCompany.get(key).push(w);
-    });
-    const overpaid = [];
-    byCompany.forEach((list) => {
-      if (list.length < 2) return;
-      const paid = list.filter((w) => (w.dailyProfit || 0) >= 0 && (w.wagePerPp || 0) > 0);
-      if (paid.length < 2) return;
-      const best = Math.min(...paid.map((w) => w.wagePerPp));
-      paid.forEach((w) => {
-        if (w.wagePerPp >= best * OVERPAY_RATIO) {
-          overpaid.push({ w, target: w.dailyPp * best, ratio: w.wagePerPp / best });
-        }
-      });
-    });
-    overpaid.sort((a, b) => b.ratio - a.ratio);
-    const details = overpaid.map(({ w, target, ratio }) => makeDetail(w, {
-      action: `Paid ${round1(ratio)}× what a coworker costs per PP. Cut pay to ${fmtMoney(target)}/day`
-    }));
-    answers.push({
-      id: 'overpay',
-      question: 'Am I overpaying anyone?',
-      yes: details.length > 0,
-      details,
-      empty: 'No worker is paid far above the cheapest coworker per PP.'
-    });
-  }
-
-  // ---------- 7. Should anyone move company? ----------
+  // ---------- 6. Should anyone move company? ----------
   {
     const moves = [];
     active.forEach(({ w, items }) => {
@@ -300,7 +255,60 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
-  // ---------- 9. Am I missing a good pairing? ----------
+  // ---------- 9. Is a tool on the wrong worker? ----------
+  // A tool adds its percent to one worker's total bonus, so the gain is base PP
+  // × percent. Handy needs a tool (+40%) and Improviser needs no tool (−25%
+  // when given one), so both traits are worked into the gain. The tool is
+  // matched to the worker who gains most more than its owner loses.
+  {
+    const HANDY = 40;
+    const IMPROVISER = 25;
+    const baseOf = (w) => {
+      const bonus = w.productionBonus || 0;
+      return bonus > -90 ? (w.dailyPp || 0) / (1 + bonus / 100) : (w.dailyPp || 0);
+    };
+    const ppFrom = (w, pct) => (baseOf(w) * pct) / 100;
+    const owners = active
+      .filter(({ w }) => !w.toolBroken && (w.toolBonus || 0) > 0)
+      .map(({ w }) => {
+        const pct = w.toolBonus || 0;
+        const loss = ppFrom(w, pct + (traitCodes(w).has('handy') ? HANDY : 0));
+        return { w, pct, loss, name: w.name || 'Worker', toolName: w.toolName || 'tool' };
+      });
+    const free = active
+      .filter(({ w }) => w.toolBroken || !((w.toolBonus || 0) > 0))
+      .map(({ w }) => {
+        const codes = traitCodes(w);
+        return { w, handy: codes.has('handy'), improv: codes.has('improviser') };
+      });
+    const moves = [];
+    while (owners.length > 0 && free.length > 0) {
+      let best = null;
+      owners.forEach((t, ti) => {
+        free.forEach((c, ci) => {
+          const pct = t.pct + (c.handy ? HANDY : 0) - (c.improv ? IMPROVISER : 0);
+          const gain = ppFrom(c.w, pct) - t.loss;
+          if (!best || gain > best.gain) best = { ti, ci, t, c, gain };
+        });
+      });
+      owners.splice(best.ti, 1);
+      free.splice(best.ci, 1);
+      if (best.gain > 0.1) moves.push(best);
+    }
+    moves.sort((a, b) => b.gain - a.gain);
+    const details = moves.map(({ t, c }) => makeDetail(t.w, {
+      action: `Move the ${Math.round(t.pct)}% ${t.toolName} from ${t.name} to ${c.w.name || 'Worker'}`
+    }));
+    answers.push({
+      id: 'toolFit',
+      question: 'Is a tool on the wrong worker?',
+      yes: details.length > 0,
+      details,
+      empty: 'Every tool is on the worker who gains the most from it.'
+    });
+  }
+
+  // ---------- 10. Am I missing a good pairing? ----------
   {
     const pairs = [];
     active.forEach(({ w, items }) => {
@@ -321,7 +329,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
-  // ---------- 10. Is any good trait not working? ----------
+  // ---------- 11. Is any good trait not working? ----------
   {
     const waiting = [];
     active.forEach(({ w, items }) => {
@@ -348,7 +356,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
-  // ---------- 11. Does anyone earn back less than half their wage? ----------
+  // ---------- 12. Does anyone earn back less than half their wage? ----------
   {
     const paid = active.filter(({ w }) => (w.dailyWage || 0) > 0);
     const low = paid
@@ -372,7 +380,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
-  // ---------- 12. Does any company have an open slot? ----------
+  // ---------- 13. Does any company have an open slot? ----------
   {
     const slots = [];
     companyById.forEach((c) => {
@@ -402,7 +410,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // Problems first, most urgent first. All-clear answers come last.
   const ORDER = [
-    'quit', 'fire', 'harm', 'badPair', 'bad', 'overpay', 'move', 'tools',
+    'quit', 'fire', 'harm', 'badPair', 'bad', 'move', 'tools', 'toolFit',
     'goodPair', 'idle', 'wage', 'hire'
   ];
   answers.sort((a, b) => {

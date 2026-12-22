@@ -709,6 +709,22 @@ const RULES = {
         gapFlat: -cur
       };
     }
+    // Warn 5 days before the next Burnout step (day 20, 40 or 60), so the
+    // player can move the worker before the penalty starts.
+    const tenure = c.tenureDays;
+    if (typeof tenure === 'number') {
+      const nextDay = (Math.floor(tenure / 20) + 1) * 20;
+      const left = nextDay - tenure;
+      if (nextDay <= 60 && left <= 5) {
+        const days = Math.max(1, Math.ceil(left));
+        return {
+          state: 'bad',
+          now: `Warning: −1 to all stats in ${days} day${days === 1 ? '' : 's'} (day ${nextDay} at this company)`,
+          best: 'No penalty after a company move',
+          step: `Move them before day ${nextDay} to avoid −1 to all stats`
+        };
+      }
+    }
     return { state: 'idle', now: 'No effect yet: starts after 20 days', best: 'No penalty after a company move' };
   },
   wornOut: (c) => {

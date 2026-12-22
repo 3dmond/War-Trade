@@ -438,10 +438,8 @@ table.compare-table tbody tr td:first-child:not([colspan]) {
   position: sticky;
   left: 0;
   z-index: 2;
-  width: clamp(6.5rem, 28vw, 9rem);
-  min-width: clamp(6.5rem, 28vw, 9rem);
-  max-width: clamp(6.5rem, 28vw, 9rem);
-  overflow: hidden;
+  min-width: 10rem;
+  max-width: 14rem;
   border-right: 1px solid #e2e8f0;
   background-clip: padding-box;
 }
@@ -450,9 +448,16 @@ table.compare-table thead tr th:first-child {
   z-index: 4;
   background-color: #f8fafc;
 }
-table.compare-table thead tr th:not(:first-child),
-table.compare-table tbody tr td:not(:first-child) {
-  white-space: nowrap;
+/* Small screens: cap the pinned metric column to a share of the screen, so at
+   least one player column stays visible. */
+@media (max-width: 767px) {
+  table.compare-table thead tr th:first-child,
+  table.compare-table tbody tr td:first-child:not([colspan]) {
+    width: clamp(6.5rem, 28vw, 9rem);
+    min-width: clamp(6.5rem, 28vw, 9rem);
+    max-width: clamp(6.5rem, 28vw, 9rem);
+    overflow: hidden;
+  }
 }
 
 /* ========================================================
