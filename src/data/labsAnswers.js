@@ -256,10 +256,13 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
   }
 
   // ---------- 9. Is a tool on the wrong worker? ----------
-  // A tool adds its percent to one worker's total bonus, so the gain is base PP
-  // × percent. Handy needs a tool (+40%) and Improviser needs no tool (−25%
-  // when given one), so both traits are worked into the gain. The tool is
-  // matched to the worker who gains most more than its owner loses.
+  // A tool adds its percent to one worker's total bonus, so its value on a
+  // worker is that worker's base PP × percent. Handy needs a working tool
+  // (+40%) and Improviser needs no tool (−25% when given one), so both traits
+  // change the value. Every tool is matched against every worker, including
+  // swaps between workers who both hold a tool: the best total over all
+  // tools and all workers picks the holders. A move shows only when the best
+  // total is higher than today's total.
   {
     const HANDY = 40;
     const IMPROVISER = 25;
@@ -267,37 +270,71 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
       const bonus = w.productionBonus || 0;
       return bonus > -90 ? (w.dailyPp || 0) / (1 + bonus / 100) : (w.dailyPp || 0);
     };
+    const traitShift = (w) => {
+      const codes = traitCodes(w);
+      if (codes.has('handy')) return HANDY;
+      if (codes.has('improviser')) return -IMPROVISER;
+      return 0;
+    };
     const ppFrom = (w, pct) => (baseOf(w) * pct) / 100;
-    const owners = active
-      .filter(({ w }) => !w.toolBroken && (w.toolBonus || 0) > 0)
-      .map(({ w }) => {
-        const pct = w.toolBonus || 0;
-        const loss = ppFrom(w, pct + (traitCodes(w).has('handy') ? HANDY : 0));
-        return { w, pct, loss, name: w.name || 'Worker', toolName: w.toolName || 'tool' };
-      });
-    const free = active
-      .filter(({ w }) => w.toolBroken || !((w.toolBonus || 0) > 0))
-      .map(({ w }) => {
-        const codes = traitCodes(w);
-        return { w, handy: codes.has('handy'), improv: codes.has('improviser') };
-      });
-    const moves = [];
-    while (owners.length > 0 && free.length > 0) {
-      let best = null;
-      owners.forEach((t, ti) => {
-        free.forEach((c, ci) => {
-          const pct = t.pct + (c.handy ? HANDY : 0) - (c.improv ? IMPROVISER : 0);
-          const gain = ppFrom(c.w, pct) - t.loss;
-          if (!best || gain > best.gain) best = { ti, ci, t, c, gain };
-        });
-      });
-      owners.splice(best.ti, 1);
-      free.splice(best.ci, 1);
-      if (best.gain > 0.1) moves.push(best);
+
+    const tools = active
+      .filter(({ w }) => !w.toolBroken && (w.toolBonus || 0) > 0 && (w.dailyPp || 0) > 0)
+      .map(({ w }) => ({ owner: w, pct: w.toolBonus || 0, toolName: w.toolName || 'tool' }))
+      .sort((a, b) => (b.pct - a.pct) || String(a.owner.rowKey).localeCompare(String(b.owner.rowKey)));
+    const workers = active
+      .filter(({ w }) => (w.dailyPp || 0) > 0)
+      .map(({ w }) => ({ w, shift: traitShift(w) }))
+      .sort((a, b) => ((baseOf(b.w) - baseOf(a.w)) || String(a.w.rowKey).localeCompare(String(b.w.rowKey))));
+
+    const k = tools.length;
+    const m = workers.length;
+    const NEG = -1e12;
+    // best[i][j] = most PP from the first i workers with the j best tools.
+    const best = Array.from({ length: m + 1 }, () => new Array(k + 1).fill(NEG));
+    const take = Array.from({ length: m + 1 }, () => new Array(k + 1).fill(false));
+    best[0][0] = 0;
+    for (let i = 1; i <= m; i += 1) {
+      const worker = workers[i - 1];
+      for (let j = 0; j <= Math.min(i, k); j += 1) {
+        if (best[i - 1][j] > best[i][j]) {
+          best[i][j] = best[i - 1][j];
+          take[i][j] = false;
+        }
+        if (j > 0 && best[i - 1][j - 1] > NEG) {
+          const total = best[i - 1][j - 1] + ppFrom(worker.w, tools[j - 1].pct + worker.shift);
+          if (total > best[i][j]) {
+            best[i][j] = total;
+            take[i][j] = true;
+          }
+        }
+      }
     }
-    moves.sort((a, b) => b.gain - a.gain);
-    const details = moves.map(({ t, c }) => makeDetail(t.w, {
-      action: `Move the ${Math.round(t.pct)}% ${t.toolName} from ${t.name} to ${c.w.name || 'Worker'}`
+
+    const holderOfTool = new Array(k).fill(null);
+    let j = k;
+    for (let i = m; i >= 1 && j > 0; i -= 1) {
+      if (take[i][j]) {
+        holderOfTool[j - 1] = workers[i - 1].w;
+        j -= 1;
+      }
+    }
+
+    const currentTotal = tools.reduce((total, t) => total + ppFrom(t.owner, t.pct + traitShift(t.owner)), 0);
+    const optimalTotal = k > 0 ? best[m][k] : 0;
+    const moves = [];
+    if (k > 0 && optimalTotal - currentTotal > 0.1) {
+      holderOfTool.forEach((holder, index) => {
+        const tool = tools[index];
+        if (!holder || holder.rowKey === tool.owner.rowKey) return;
+        // Swapping two tools with the same percent changes nothing.
+        const holderPct = !holder.toolBroken && (holder.toolBonus || 0) > 0 ? Math.round(holder.toolBonus) : 0;
+        if (holderPct === Math.round(tool.pct)) return;
+        moves.push({ tool, holder });
+      });
+    }
+    const details = moves.map(({ tool, holder }) => makeDetail(tool.owner, {
+      action: `Move the ${Math.round(tool.pct)}% ${tool.toolName} from ${tool.owner.name || 'Worker'} to ${holder.name || 'Worker'}`
     }));
     answers.push({
       id: 'toolFit',
