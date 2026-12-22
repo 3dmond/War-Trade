@@ -257,14 +257,16 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // ---------- 9. Is a tool on the wrong worker? ----------
   // Take every working tool the player has and give each one to a worker.
-  // Pick the set of holders that makes the most money in total.
+  // Pick the set of holders that makes the most profit in total.
   // A tool adds its percent to one worker's total bonus, so extra PP is
-  // base PP × percent / 100. Extra money is extra PP × profit per PP
-  // (value per PP minus wage per PP). Handy needs a working tool (+40%) and
-  // Improviser needs no tool (−25% when given one), so traits shift the
-  // value too. Worker order is by base PP × profit per PP, so the biggest
-  // tool always goes to the worker with the biggest money gain per percent.
-  // A line shows only when the best total is higher than today's total.
+  // base PP × percent / 100. The wage is a fixed daily salary and does not
+  // change with a tool, so extra profit is extra PP × value per PP. Handy
+  // needs a working tool (+40%) and Improviser needs no tool (−25% when given
+  // one), so traits shift the value too. Worker order is by base PP × value
+  // per PP, so the biggest tool goes to the worker with the biggest gain per
+  // percent. A worker who loses profit from a tool gets none when another
+  // worker gains more. A line shows only when the best total is higher than
+  // today's total.
   {
     const HANDY = 40;
     const IMPROVISER = 25;
@@ -278,16 +280,20 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
       if (codes.has('improviser')) return -IMPROVISER;
       return 0;
     };
-    // Money from one extra PP. Daily profit over daily PP is what the Roster shows.
-    const marginOf = (w) => {
+    // Money from one extra PP. The wage stays the same when a tool is added,
+    // so the gain is the full value of the extra PP.
+    const valuePerPpOf = (w) => {
+      if (typeof w.valuePerPp === 'number' && w.valuePerPp > 0) return w.valuePerPp;
       const pp = w.dailyPp || 0;
-      if (pp > 0 && typeof w.dailyProfit === 'number') return w.dailyProfit / pp;
-      if (typeof w.valuePerPp === 'number' && typeof w.wagePerPp === 'number') {
-        return w.valuePerPp - w.wagePerPp;
+      if (pp > 0) {
+        if (typeof w.dailyProductionValue === 'number') return w.dailyProductionValue / pp;
+        if (typeof w.dailyProfit === 'number' && typeof w.dailyWage === 'number') {
+          return (w.dailyProfit + w.dailyWage) / pp;
+        }
       }
       return 0;
     };
-    const perPercent = (w) => (baseOf(w) * marginOf(w)) / 100;
+    const perPercent = (w) => (baseOf(w) * valuePerPpOf(w)) / 100;
     const moneyFrom = (w, pct) => perPercent(w) * pct;
 
     // Every working tool counts, even one held by a worker in a paused company.
@@ -343,24 +349,26 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     }, 0);
     const optimalTotal = k > 0 && m >= k ? best[m][k] : currentTotal;
     const moves = [];
-    if (k > 0 && m >= k && optimalTotal - currentTotal > 0.1) {
+    // Any real gain shows. Whole numbers stay whole, other tools keep one decimal.
+    const pctText = (p) => (Math.abs(p - Math.round(p)) < 0.05 ? String(Math.round(p)) : p.toFixed(1));
+    if (k > 0 && m >= k && optimalTotal - currentTotal > 0.01) {
       const optimalPct = new Map();
       holderOfTool.forEach((holder, index) => {
         if (holder) optimalPct.set(holder.rowKey, tools[index].pct);
       });
       workers.forEach(({ w }) => {
         const hasWorking = !w.toolBroken && !w.disabled && (w.toolBonus || 0) > 0;
-        const currentPct = hasWorking ? Math.round(w.toolBonus) : 0;
-        const wantPct = Math.round(optimalPct.get(w.rowKey) || 0);
+        const currentPct = hasWorking ? w.toolBonus : 0;
+        const wantPct = optimalPct.get(w.rowKey) || 0;
         // Two tools with the same percent are the same tool, so no line for them.
-        if (wantPct > 0 && wantPct !== currentPct) {
+        if (wantPct > 0 && Math.abs(wantPct - currentPct) > 0.05) {
           moves.push({ w, pct: wantPct });
         }
       });
     }
     moves.sort((a, b) => b.pct - a.pct);
     const details = moves.map(({ w, pct }) => makeDetail(w, {
-      action: `Give ${w.name || 'Worker'} a ${pct}% AnvilBreaker`
+      action: `Give ${w.name || 'Worker'} a ${pctText(pct)}% AnvilBreaker`
     }));
     answers.push({
       id: 'toolFit',
