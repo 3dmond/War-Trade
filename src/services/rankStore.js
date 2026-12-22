@@ -9,7 +9,7 @@ import { api } from './wareraApi';
 import { countryKey, scanCountry, buildRankHistory, buildRankMaps } from './rankEngine';
 import { readRankMeta, readRankSnapshot, writeRankMeta, writeRankSnapshot } from './rankCache';
 
-const FRESH_MS = 60 * 1000; // a scan newer than this needs no refresh
+const FRESH_MS = 10 * 60 * 1000; // a scan newer than this needs no refresh
 
 function makeCancelled() {
   const err = new Error('Scan cancelled');
@@ -19,7 +19,7 @@ function makeCancelled() {
 function isCancelled(err) {
   return Boolean(err && (err.code === 'CANCELLED' || err.message === 'Scan cancelled'));
 }
-const REFRESH_MS = 5 * 60 * 1000; // rolling refresh on an open page
+const REFRESH_MS = 10 * 60 * 1000; // rolling refresh on an open page
 const PUBLISH_MS = 400; // limit redraws while a scan streams in
 const NAME_BATCH = 50;
 
@@ -283,9 +283,7 @@ export function useCountriesRank(list = []) {
     });
     ordered.forEach((country) => {
       const state = getState(country.id);
-      // A single country always rescans on entry. A larger selection keeps a
-      // fresh scan and only refreshes when it is old, so clicks stay fast.
-      if (countries.length === 1 && !state.scanning) state.force = true;
+      // A scan newer than 10 minutes is kept. Older scans refresh.
       loadState(state, country);
     });
     const refresh = () => {
@@ -293,7 +291,13 @@ export function useCountriesRank(list = []) {
     };
     const timer = setInterval(refresh, REFRESH_MS);
     const onVisible = () => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState !== 'visible') return;
+      const stale = latest.current.some((country) => {
+        const state = getState(country.id);
+        const at = state.snapshot?.updatedAt || 0;
+        return Date.now() - at >= FRESH_MS;
+      });
+      if (stale) refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {

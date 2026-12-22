@@ -164,7 +164,7 @@ export default function Header({
                   >
                     <span className="flex items-center gap-2.5">
                       <Trophy className="w-4 h-4" />
-                      <span>Country Ranks</span>
+                      <span>Ranks</span>
                     </span>
                     <ChevronRight className="w-3.5 h-3.5 opacity-70" />
                   </button>

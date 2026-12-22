@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Users, Zap, Coins, TrendingUp, ArrowDown, ArrowUp, Smile,
-  AlertTriangle, Clock, GraduationCap, X
+  AlertTriangle, Clock, GraduationCap, X, FlaskConical
 } from 'lucide-react';
 import WorkforceInsights from './WorkforceInsights';
+import LabsAnswers from './LabsAnswers';
 
 function toolRarityColor(pct) {
   if (pct >= 46) return 'text-red-600';
@@ -488,6 +489,7 @@ export default function WorkersSection({ companies = [] }) {
   const [sortTouched, setSortTouched] = useState(false);
   const [baseWorker, setBaseWorker] = useState(null);
   const [drill, setDrill] = useState(null);
+  const [view, setView] = useState('roster');
 
   const rows = useMemo(() => {
     const list = [];
@@ -619,6 +621,45 @@ export default function WorkersSection({ companies = [] }) {
 
   return (
     <div className="space-y-3 animate-in fade-in duration-150">
+      {/* Roster | Visuals | Lab switch */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+          <button
+            type="button"
+            onClick={() => setView('roster')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              view === 'roster' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" /> Roster
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('visuals')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              view === 'visuals' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5" /> Visuals
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('labs')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              view === 'labs' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5" /> Lab
+          </button>
+        </div>
+      </div>
+
+      {view === 'labs' ? (
+        <LabsAnswers rows={rows} companies={companies} />
+      ) : (
+      <>
+      {view === 'visuals' && (
+      <>
       {/* Summary */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-[11px] font-mono text-slate-600">
         <span className="font-bold text-slate-900 text-xs">Active <span className="font-mono">{totals.count.toLocaleString()}</span></span>
@@ -643,7 +684,11 @@ export default function WorkersSection({ companies = [] }) {
 
       {/* Visual summary of the crew */}
       <WorkforceInsights rows={rows} onPick={setDrill} />
+      </>
+      )}
 
+      {view === 'roster' && (
+      <>
       <div className="flex items-center justify-between gap-2 px-1 text-[10px] text-slate-400">
         <span>Click a column header to sort.</span>
         <span className="font-mono">{visibleRows.length.toLocaleString()} workers</span>
@@ -666,6 +711,9 @@ export default function WorkersSection({ companies = [] }) {
         )}
       </div>
 
+      </>
+      )}
+
       {drill && (
         <DistributionModal
           group={drill}
@@ -675,6 +723,8 @@ export default function WorkersSection({ companies = [] }) {
       )}
 
       {baseWorker && <WorkerBaseModal worker={baseWorker} onClose={() => setBaseWorker(null)} />}
+      </>
+      )}
     </div>
   );
 }

@@ -362,12 +362,12 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
         <p className="text-xs text-slate-500">Connect a player, then search up to four more players to compare.</p>
       ) : (
         <div className="border border-slate-200 rounded-xl overflow-hidden bg-white overflow-x-auto">
-          <table className="compare-table w-full text-xs min-w-[560px]">
+          <table className="compare-table w-auto text-xs">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
               <tr>
-                <th className="text-left px-3 py-2">Metric</th>
+                <th className="text-left px-2.5 py-2">Metric</th>
                 {dossiers.map((dossier, index) => (
-                  <th key={index} className="text-right px-3 py-2 whitespace-nowrap">
+                  <th key={index} className="text-right px-2.5 py-2 whitespace-nowrap">
                     {dossier?.user ? (
                       <button
                         type="button"
@@ -390,7 +390,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                     const style = sectionStyles[currentSection] || {};
                     return (
                       <tr key={`section-${row.section}`} style={{ backgroundColor: style.row }}>
-                        <td colSpan={columns + 1} className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider ${style.head || 'text-slate-500'}`} style={{ backgroundColor: style.row }}>
+                        <td colSpan={columns + 1} className={`px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider ${style.head || 'text-slate-500'}`} style={{ backgroundColor: style.row }}>
                           {row.section}
                         </td>
                       </tr>
@@ -399,7 +399,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                   const style = sectionStyles[currentSection] || {};
                   return (
                     <tr key={`row-${rowIndex}`} className="border-t border-slate-200/40" style={{ backgroundColor: style.row }}>
-                      <td className={`px-3 py-1.5 font-semibold ${isDark ? 'text-slate-200' : 'text-slate-600'}`} style={{ backgroundColor: style.row }}>{row.label}</td>
+                      <td className={`px-2.5 py-1.5 font-semibold ${isDark ? 'text-slate-200' : 'text-slate-600'}`} style={{ backgroundColor: style.row }}>{row.label}</td>
                       {summaries.map((summary, index) => {
                         const value = summary ? (row.text ? row.text(summary) : row.get(summary)) : null;
                         const isBest = Boolean(bestByRow[rowIndex]?.[index]);
@@ -409,7 +409,7 @@ export default function PortfolioCompare({ currentUser, currentDossier, ppMoney 
                         return (
                           <td
                             key={index}
-                            className={`px-3 py-1.5 text-right font-mono ${
+                            className={`px-2.5 py-1.5 text-right font-mono ${
                               isBest
                                 ? (isDark ? 'font-black text-white' : 'font-black text-slate-950')
                                 : (isDark ? 'text-slate-200' : 'text-slate-800')

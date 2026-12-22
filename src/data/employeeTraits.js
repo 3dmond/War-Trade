@@ -456,7 +456,7 @@ export const TRAIT_DEFINITIONS = {
     isCoworkerLinked: false,
     icon: '🧗',
     badgeClass: 'bg-orange-100 text-orange-900 border-orange-300',
-    description: 'Expects 2% more pay for every week hired.'
+    description: 'Pay multiplier rises by 0.02 every week hired.'
   },
 
   // ==================== 8. RETENTION / STAYING OR LEAVING ====================
@@ -552,7 +552,7 @@ export const TRAIT_DEFINITIONS = {
     isCoworkerLinked: false,
     icon: '📢',
     badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300',
-    description: 'Adds +1 candidate to every company’s daily recruitment shortlist.'
+    description: 'Scouts 1 extra recruit per day for the company, as if it had +5 Management. Only on days worked; refills at 00:00 UTC.'
   },
   trainer: {
     name: 'Trainer',

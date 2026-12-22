@@ -302,6 +302,17 @@ a[href*="tradingview.com"],
     max-width: 13.5rem;
     overflow: hidden;
   }
+  /* Workers and ranks: cap the frozen name column so the data columns
+     still get most of the width on tablets and small laptops. */
+  table.workers-table thead tr th:nth-child(2),
+  table.workers-table tbody tr td:nth-child(2),
+  table.ranks-table thead tr th:nth-child(2),
+  table.ranks-table tbody tr td:nth-child(2) {
+    width: 12rem;
+    min-width: 12rem;
+    max-width: 12rem;
+    overflow: hidden;
+  }
 }
 
 /* Companies listing on small screens (< 768px): let the # column scroll away naturally,
@@ -343,6 +354,55 @@ a[href*="tradingview.com"],
   }
 }
 
+/* Small screens: keep only the name column pinned (the rank/# column scrolls away).
+   Its width is capped to a share of the screen, so at least one or two data
+   columns always stay visible for analysis. */
+@media (max-width: 767px) {
+  table.workers-table thead tr th:nth-child(2),
+  table.workers-table tbody tr td:nth-child(2),
+  table.ranks-table thead tr th:nth-child(2),
+  table.ranks-table tbody tr td:nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 39;
+    width: clamp(6rem, 30vw, 9.5rem);
+    min-width: clamp(6rem, 30vw, 9.5rem);
+    max-width: clamp(6rem, 30vw, 9.5rem);
+    overflow: hidden;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    border-right: 2px solid #e2e8f0;
+    background-clip: padding-box;
+  }
+  table.workers-table thead tr th:nth-child(2),
+  table.ranks-table thead tr th:nth-child(2) {
+    z-index: 41;
+    background-color: #f8fafc;
+  }
+  table.workers-table tbody tr td:nth-child(2) {
+    background-color: #eef2f6;
+  }
+  table.workers-table tbody tr:hover td:nth-child(2) {
+    background-color: #e2e8f0;
+  }
+  table.ranks-table tbody tr td:nth-child(2),
+  table.ranks-table tbody tr:hover td:nth-child(2) {
+    background-color: inherit;
+  }
+  .dark table.workers-table thead tr th:nth-child(2),
+  .dark table.ranks-table thead tr th:nth-child(2) {
+    background-color: #161c2a !important;
+    border-right-color: #252e42 !important;
+  }
+  .dark table.workers-table tbody tr td:nth-child(2) {
+    background-color: #101520 !important;
+    border-right-color: #252e42 !important;
+  }
+  .dark table.workers-table tbody tr:hover td:nth-child(2) {
+    background-color: #1b2233 !important;
+  }
+}
+
 /* Ranks tables: sticky column headers stay pinned at the top while scrolling rows vertically */
 table.ranks-table thead th {
   position: sticky;
@@ -366,12 +426,33 @@ table.ranks-table thead th.bg-slate-100 {
   background-color: #1f2738 !important;
 }
 
-/* Compare table: never lock narrow column width on the metric name */
+/* Compare table: the metric column stays pinned at the left while the player
+   columns scroll sideways. One sticky rule covers the header cell and every
+   body cell. Section rows span all columns, so they are left alone. */
+table.compare-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
 table.compare-table thead tr th:first-child,
-table.compare-table tbody tr td:first-child {
-  width: auto;
-  min-width: 10rem;
-  max-width: none;
+table.compare-table tbody tr td:first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: clamp(6.5rem, 28vw, 9rem);
+  min-width: clamp(6.5rem, 28vw, 9rem);
+  max-width: clamp(6.5rem, 28vw, 9rem);
+  overflow: hidden;
+  border-right: 1px solid #e2e8f0;
+  background-clip: padding-box;
+}
+/* The header cell needs its own surface colour and sits above the body cells. */
+table.compare-table thead tr th:first-child {
+  z-index: 4;
+  background-color: #f8fafc;
+}
+table.compare-table thead tr th:not(:first-child),
+table.compare-table tbody tr td:not(:first-child) {
+  white-space: nowrap;
 }
 
 /* ========================================================
@@ -778,16 +859,14 @@ table.compare-table tbody tr td:first-child {
   background-color: #311922 !important;
 }
 
-/* Compare table: allow each row's semantic tint to span the ENTIRE row seamlessly */
-.dark table.compare-table thead tr th:first-child,
-.dark table.compare-table thead tr th:nth-child(2) {
+/* Compare table: keep the pinned metric column in dark mode. Body cells take
+   the row's own tint, so section colours show through the frozen column. */
+.dark table.compare-table thead tr th:first-child {
   background-color: #161c2a !important;
   border-right-color: #252e42 !important;
 }
-.dark table.compare-table tbody tr td:first-child,
-.dark table.compare-table tbody tr td:nth-child(2),
-.dark table.compare-table tbody tr:hover td:first-child,
-.dark table.compare-table tbody tr:hover td:nth-child(2) {
+.dark table.compare-table tbody tr td:first-child:not([colspan]),
+.dark table.compare-table tbody tr:hover td:first-child:not([colspan]) {
   background-color: inherit !important;
   border-right-color: rgba(37, 46, 66, 0.65) !important;
 }
