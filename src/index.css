@@ -737,6 +737,7 @@ table.compare-table tbody tr td:not(:first-child) {
 .dark .border-slate-200\/80 { border-color: rgba(37, 46, 66, 0.80) !important; }
 .dark .border-slate-200\/70 { border-color: rgba(37, 46, 66, 0.70) !important; }
 .dark .border-slate-200\/60 { border-color: rgba(37, 46, 66, 0.60) !important; }
+.dark .border-slate-200\/40 { border-color: rgba(37, 46, 66, 0.40) !important; }
 .dark .border-slate-300 { border-color: #313c54 !important; }
 .dark .border-slate-300\/80 { border-color: rgba(49, 60, 84, 0.80) !important; }
 .dark .border-slate-400 { border-color: #3d4a66 !important; }
@@ -869,6 +870,14 @@ table.compare-table tbody tr td:not(:first-child) {
 .dark table.compare-table tbody tr:hover td:first-child:not([colspan]) {
   background-color: inherit !important;
   border-right-color: rgba(37, 46, 66, 0.65) !important;
+}
+
+/* Dark mode: keep table row lines faint so they do not glare on wide tables. */
+.dark table.workers-table tbody tr,
+.dark table.ranks-table tbody tr,
+.dark table.companies-table tbody tr,
+.dark table.compare-table tbody tr {
+  border-color: rgba(148, 163, 184, 0.10) !important;
 }
 
 /* Workers table frozen columns */
