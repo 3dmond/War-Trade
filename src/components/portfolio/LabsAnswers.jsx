@@ -28,10 +28,7 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
   }, [companies]);
 
   const data = useMemo(() => buildLabsAnswers(rows, companyById), [rows, companyById]);
-  // Tool distribution is still being tested; keep it out of production builds.
-  const answers = import.meta.env.DEV
-    ? data.answers
-    : data.answers.filter((a) => a.id !== 'toolFit');
+  const { answers } = data;
   // All answers start closed. Leaving the Lab unmounts this view, so the
   // next visit starts with every answer closed again.
   const [openId, setOpenId] = useState(null);

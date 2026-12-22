@@ -42,18 +42,13 @@ function binValues(values, count, digits = 0) {
 
 function Card({ title, hint, value, accent = 'from-amber-400 to-amber-600', children }) {
   return (
-    <div className="group relative bg-white border border-slate-200/80 rounded-2xl p-3.5 shadow-xs transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 h-full flex flex-col overflow-visible">
-      <div className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${accent} opacity-70`} />
-      <div className="flex items-start justify-between gap-2 mb-2">
-        <div className="min-w-0">
-          <div className="text-[12px] font-bold uppercase tracking-wider text-slate-800 leading-tight truncate">
-            {title}
-          </div>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-[12px] font-bold uppercase tracking-wider text-slate-800 leading-tight truncate">
+          {title}
         </div>
         {value !== undefined && (
-          <div className="text-right shrink-0">
-            <div className="text-sm font-black text-slate-900 leading-none font-mono">{value}</div>
-          </div>
+          <div className="text-sm font-black text-slate-900 leading-none font-mono shrink-0">{value}</div>
         )}
       </div>
       <div className="flex-1 flex flex-col justify-center">
@@ -486,7 +481,7 @@ export default function WorkforceInsights({ rows = [], onPick }) {
 
   if (data.total === 0) {
     return (
-      <div className="bg-white border border-slate-200/80 rounded-xl p-6 text-center text-xs text-slate-500">
+      <div className="text-center text-xs text-slate-500">
         <Users className="w-6 h-6 text-slate-300 mx-auto mb-2" />
         No active workers to show.
       </div>

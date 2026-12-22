@@ -255,130 +255,6 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
-  // ---------- 9. Is a tool on the wrong worker? ----------
-  // Take every working tool the player has and give each one to a worker.
-  // Pick the set of holders that makes the most profit in total.
-  // A tool adds its percent to one worker's total bonus, so extra PP is
-  // base PP × percent / 100. The wage is a fixed daily salary and does not
-  // change with a tool, so extra profit is extra PP × value per PP. Handy
-  // needs a working tool (+40%) and Improviser needs no tool (−25% when given
-  // one), so traits shift the value too. Worker order is by base PP × value
-  // per PP, so the biggest tool goes to the worker with the biggest gain per
-  // percent. A worker who loses profit from a tool gets none when another
-  // worker gains more. A line shows only when the best total is higher than
-  // today's total.
-  {
-    const HANDY = 40;
-    const IMPROVISER = 25;
-    const baseOf = (w) => {
-      const bonus = w.productionBonus || 0;
-      return bonus > -90 ? (w.dailyPp || 0) / (1 + bonus / 100) : (w.dailyPp || 0);
-    };
-    const traitShift = (w) => {
-      const codes = traitCodes(w);
-      if (codes.has('handy')) return HANDY;
-      if (codes.has('improviser')) return -IMPROVISER;
-      return 0;
-    };
-    // Money from one extra PP. The wage stays the same when a tool is added,
-    // so the gain is the full value of the extra PP.
-    const valuePerPpOf = (w) => {
-      if (typeof w.valuePerPp === 'number' && w.valuePerPp > 0) return w.valuePerPp;
-      const pp = w.dailyPp || 0;
-      if (pp > 0) {
-        if (typeof w.dailyProductionValue === 'number') return w.dailyProductionValue / pp;
-        if (typeof w.dailyProfit === 'number' && typeof w.dailyWage === 'number') {
-          return (w.dailyProfit + w.dailyWage) / pp;
-        }
-      }
-      return 0;
-    };
-    const perPercent = (w) => (baseOf(w) * valuePerPpOf(w)) / 100;
-    const moneyFrom = (w, pct) => perPercent(w) * pct;
-
-    // Every working tool counts, even one held by a worker in a paused company.
-    const tools = rows
-      .filter((w) => !w.toolBroken && (w.toolBonus || 0) > 0)
-      // The game has one tool only: the AnvilBreaker. Do not show old tool names.
-      .map((w) => ({ owner: w, pct: w.toolBonus || 0 }))
-      .sort((a, b) => (b.pct - a.pct) || String(a.owner.rowKey).localeCompare(String(b.owner.rowKey)));
-    // Any active worker can take a tool.
-    const workers = active
-      .filter(({ w }) => (w.dailyPp || 0) > 0)
-      .map(({ w }) => ({ w, shift: traitShift(w), per: perPercent(w) }))
-      .sort((a, b) => ((b.per - a.per) || String(a.w.rowKey).localeCompare(String(b.w.rowKey))));
-
-    const k = tools.length;
-    const m = workers.length;
-    const NEG = -1e15;
-    // best[i][j] = most money from the first i workers with the j best tools.
-    const best = Array.from({ length: m + 1 }, () => new Array(k + 1).fill(NEG));
-    const take = Array.from({ length: m + 1 }, () => new Array(k + 1).fill(false));
-    best[0][0] = 0;
-    for (let i = 1; i <= m; i += 1) {
-      const worker = workers[i - 1];
-      for (let j = 0; j <= Math.min(i, k); j += 1) {
-        if (best[i - 1][j] > best[i][j]) {
-          best[i][j] = best[i - 1][j];
-          take[i][j] = false;
-        }
-        if (j > 0 && best[i - 1][j - 1] > NEG) {
-          const total = best[i - 1][j - 1] + worker.per * (tools[j - 1].pct + worker.shift);
-          if (total > best[i][j]) {
-            best[i][j] = total;
-            take[i][j] = true;
-          }
-        }
-      }
-    }
-
-    const holderOfTool = new Array(k).fill(null);
-    let j = k;
-    for (let i = m; i >= 1 && j > 0; i -= 1) {
-      if (take[i][j]) {
-        holderOfTool[j - 1] = workers[i - 1].w;
-        j -= 1;
-      }
-    }
-
-    // Today's money. A tool on a paused worker or a worker with no output gives 0.
-    const currentTotal = tools.reduce((total, t) => {
-      const owner = t.owner;
-      if (owner.disabled || (owner.dailyPp || 0) <= 0) return total;
-      return total + moneyFrom(owner, t.pct + traitShift(owner));
-    }, 0);
-    const optimalTotal = k > 0 && m >= k ? best[m][k] : currentTotal;
-    const moves = [];
-    // Any real gain shows. Whole numbers stay whole, other tools keep one decimal.
-    const pctText = (p) => (Math.abs(p - Math.round(p)) < 0.05 ? String(Math.round(p)) : p.toFixed(1));
-    if (k > 0 && m >= k && optimalTotal - currentTotal > 0.01) {
-      const optimalPct = new Map();
-      holderOfTool.forEach((holder, index) => {
-        if (holder) optimalPct.set(holder.rowKey, tools[index].pct);
-      });
-      workers.forEach(({ w }) => {
-        const hasWorking = !w.toolBroken && !w.disabled && (w.toolBonus || 0) > 0;
-        const currentPct = hasWorking ? w.toolBonus : 0;
-        const wantPct = optimalPct.get(w.rowKey) || 0;
-        // Two tools with the same percent are the same tool, so no line for them.
-        if (wantPct > 0 && Math.abs(wantPct - currentPct) > 0.05) {
-          moves.push({ w, pct: wantPct });
-        }
-      });
-    }
-    moves.sort((a, b) => b.pct - a.pct);
-    const details = moves.map(({ w, pct }) => makeDetail(w, {
-      action: `Give ${w.name || 'Worker'} a ${pctText(pct)}% AnvilBreaker`
-    }));
-    answers.push({
-      id: 'toolFit',
-      question: 'Is a tool on the wrong worker?',
-      yes: details.length > 0,
-      details,
-      empty: 'Every tool is on the worker who makes the most money from it.'
-    });
-  }
-
   // ---------- 10. Am I missing a good pairing? ----------
   {
     const pairs = [];
@@ -481,7 +357,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // Problems first, most urgent first. All-clear answers come last.
   const ORDER = [
-    'quit', 'fire', 'harm', 'badPair', 'bad', 'move', 'tools', 'toolFit',
+    'quit', 'fire', 'harm', 'badPair', 'bad', 'move', 'tools',
     'goodPair', 'idle', 'wage', 'hire'
   ];
   answers.sort((a, b) => {
