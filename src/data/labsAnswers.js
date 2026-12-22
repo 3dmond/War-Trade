@@ -280,7 +280,8 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
     const tools = active
       .filter(({ w }) => !w.toolBroken && (w.toolBonus || 0) > 0 && (w.dailyPp || 0) > 0)
-      .map(({ w }) => ({ owner: w, pct: w.toolBonus || 0, toolName: w.toolName || 'tool' }))
+      // The game has one tool only: the AnvilBreaker. Do not show old tool names.
+      .map(({ w }) => ({ owner: w, pct: w.toolBonus || 0, toolName: 'AnvilBreaker' }))
       .sort((a, b) => (b.pct - a.pct) || String(a.owner.rowKey).localeCompare(String(b.owner.rowKey)));
     const workers = active
       .filter(({ w }) => (w.dailyPp || 0) > 0)
