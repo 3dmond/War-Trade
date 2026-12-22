@@ -42,7 +42,7 @@ function binValues(values, count, digits = 0) {
 
 function Card({ title, hint, value, accent = 'from-amber-400 to-amber-600', children }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5 p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="text-[12px] font-bold uppercase tracking-wider text-slate-800 leading-tight truncate">
           {title}
@@ -499,7 +499,7 @@ export default function WorkforceInsights({ rows = [], onPick }) {
 
   return (
     <div className="space-y-2.5">
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-px bg-slate-200/70">
         <Card
           title="Nationalities"
           accent="from-sky-400 to-indigo-500"
