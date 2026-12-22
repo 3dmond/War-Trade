@@ -277,6 +277,15 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
       return 0;
     };
     const ppFrom = (w, pct) => (baseOf(w) * pct) / 100;
+    // Money each extra PP brings: value per PP minus wage per PP.
+    const marginOf = (w) => {
+      if (typeof w.valuePerPp === 'number' && typeof w.wagePerPp === 'number') {
+        return w.valuePerPp - w.wagePerPp;
+      }
+      const pp = w.dailyPp || 0;
+      return pp > 0 && typeof w.dailyProfit === 'number' ? w.dailyProfit / pp : 0;
+    };
+    const moneyFrom = (w, pct) => ppFrom(w, pct) * marginOf(w);
 
     const tools = active
       .filter(({ w }) => !w.toolBroken && (w.toolBonus || 0) > 0 && (w.dailyPp || 0) > 0)
@@ -285,13 +294,13 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
       .sort((a, b) => (b.pct - a.pct) || String(a.owner.rowKey).localeCompare(String(b.owner.rowKey)));
     const workers = active
       .filter(({ w }) => (w.dailyPp || 0) > 0)
-      .map(({ w }) => ({ w, shift: traitShift(w) }))
+      .map(({ w }) => ({ w, shift: traitShift(w), margin: marginOf(w) }))
       .sort((a, b) => ((baseOf(b.w) - baseOf(a.w)) || String(a.w.rowKey).localeCompare(String(b.w.rowKey))));
 
     const k = tools.length;
     const m = workers.length;
     const NEG = -1e12;
-    // best[i][j] = most PP from the first i workers with the j best tools.
+    // best[i][j] = most money from the first i workers with the j best tools.
     const best = Array.from({ length: m + 1 }, () => new Array(k + 1).fill(NEG));
     const take = Array.from({ length: m + 1 }, () => new Array(k + 1).fill(false));
     best[0][0] = 0;
@@ -303,7 +312,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
           take[i][j] = false;
         }
         if (j > 0 && best[i - 1][j - 1] > NEG) {
-          const total = best[i - 1][j - 1] + ppFrom(worker.w, tools[j - 1].pct + worker.shift);
+          const total = best[i - 1][j - 1] + moneyFrom(worker.w, tools[j - 1].pct + worker.shift);
           if (total > best[i][j]) {
             best[i][j] = total;
             take[i][j] = true;
@@ -321,28 +330,33 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
       }
     }
 
-    const currentTotal = tools.reduce((total, t) => total + ppFrom(t.owner, t.pct + traitShift(t.owner)), 0);
+    const currentTotal = tools.reduce((total, t) => total + moneyFrom(t.owner, t.pct + traitShift(t.owner)), 0);
     const optimalTotal = k > 0 ? best[m][k] : 0;
     const moves = [];
     if (k > 0 && optimalTotal - currentTotal > 0.1) {
+      const optimalPct = new Map();
       holderOfTool.forEach((holder, index) => {
-        const tool = tools[index];
-        if (!holder || holder.rowKey === tool.owner.rowKey) return;
-        // Swapping two tools with the same percent changes nothing.
-        const holderPct = !holder.toolBroken && (holder.toolBonus || 0) > 0 ? Math.round(holder.toolBonus) : 0;
-        if (holderPct === Math.round(tool.pct)) return;
-        moves.push({ tool, holder });
+        if (holder) optimalPct.set(holder.rowKey, tools[index].pct);
+      });
+      workers.forEach(({ w }) => {
+        const currentPct = !w.toolBroken && (w.toolBonus || 0) > 0 ? Math.round(w.toolBonus) : 0;
+        const wantPct = Math.round(optimalPct.get(w.rowKey) || 0);
+        // Two tools with the same percent are the same tool, so no line for them.
+        if (wantPct > 0 && wantPct !== currentPct) {
+          moves.push({ w, pct: wantPct });
+        }
       });
     }
-    const details = moves.map(({ tool, holder }) => makeDetail(tool.owner, {
-      action: `Move the ${Math.round(tool.pct)}% ${tool.toolName} from ${tool.owner.name || 'Worker'} to ${holder.name || 'Worker'}`
+    moves.sort((a, b) => b.pct - a.pct);
+    const details = moves.map(({ w, pct }) => makeDetail(w, {
+      action: `Give ${w.name || 'Worker'} a ${pct}% AnvilBreaker`
     }));
     answers.push({
       id: 'toolFit',
       question: 'Is a tool on the wrong worker?',
       yes: details.length > 0,
       details,
-      empty: 'Every tool is on the worker who gains the most from it.'
+      empty: 'Every tool is on the worker who makes the most money from it.'
     });
   }
 
