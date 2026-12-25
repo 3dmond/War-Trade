@@ -8,17 +8,69 @@ function round1(value) {
   return Math.round(n * 10) / 10;
 }
 
+function toolRarityColor(pct) {
+  if (pct >= 46) return 'text-red-600';
+  if (pct >= 31) return 'text-amber-600';
+  if (pct >= 21) return 'text-purple-700';
+  if (pct >= 13) return 'text-blue-600';
+  if (pct >= 7) return 'text-emerald-600';
+  return 'text-slate-500';
+}
+
+function formatMetricNum(value, mode) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '0.0';
+  const digits = mode === 'production' ? 1 : 2;
+  return n.toFixed(digits);
+}
+
 function DetailRow({ detail }) {
+  const m = detail.metric;
+  const hasTool = typeof detail.bonus === 'number' && detail.verb;
+  const deltaSign = m && m.delta >= 0 ? '+' : '';
+  const deltaClass = m
+    ? (m.mode === 'production'
+        ? 'text-blue-600 font-bold'
+        : (m.delta >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'))
+    : '';
+
   return (
     <div className="w-full pl-4 pr-1 py-2.5">
       <span className="block text-xs font-bold text-slate-900">
         {detail.name}
         {detail.company ? <span className="ml-1.5 font-medium text-slate-400">{detail.company}</span> : null}
       </span>
-      <span className="block text-xs font-semibold text-slate-700 leading-snug mt-0.5">{detail.action}</span>
+      <span className="block text-xs font-semibold text-slate-700 leading-snug mt-0.5">
+        {hasTool ? (
+          <>
+            {detail.verb}
+            <span className={`font-mono font-bold ${toolRarityColor(detail.bonus)}`}>
+              +{round1(detail.bonus)}%
+            </span>
+            {detail.pct !== null && detail.pct !== undefined ? (
+              <span className="text-slate-400 font-mono"> ({detail.pct}%)</span>
+            ) : null}
+            {m ? (
+              <span className="ml-1.5 font-mono">
+                (<span className="text-slate-900">{formatMetricNum(m.current, m.mode)}</span>
+                {' - '}
+                <span className="text-orange-700 font-bold">{formatMetricNum(m.next, m.mode)}</span>
+                {', '}
+                <span className={deltaClass}>
+                  {deltaSign}{formatMetricNum(m.delta, m.mode)}
+                </span>)
+              </span>
+            ) : null}
+          </>
+        ) : (
+          detail.action
+        )}
+      </span>
     </div>
   );
 }
+
+const PAGE_SIZE = 5;
 
 export default function LabsAnswers({ rows = [], companies = [] }) {
   const companyById = useMemo(() => {
@@ -32,7 +84,14 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
   // All answers start closed. Leaving the Lab unmounts this view, so the
   // next visit starts with every answer closed again.
   const [openId, setOpenId] = useState(null);
+  const [allocMode, setAllocMode] = useState('profit');
+  const [visibleCountById, setVisibleCountById] = useState({});
   const toggle = (id) => setOpenId(openId === id ? null : id);
+
+  const switchAllocMode = (mode) => {
+    setAllocMode(mode);
+    setVisibleCountById((prev) => ({ ...prev, toolAlloc: PAGE_SIZE }));
+  };
 
   if (rows.length === 0) {
     return (
@@ -48,6 +107,11 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
     <div className="max-w-4xl">
       {answers.map((a) => {
         const isOpen = openId === a.id;
+        const active = a.modes ? (a.modes[allocMode] || a.modes.profit) : a;
+        const visibleCount = visibleCountById[a.id] ?? PAGE_SIZE;
+        const shownDetails = active.details.slice(0, visibleCount);
+        const remaining = active.details.length - shownDetails.length;
+
         return (
           <div key={a.id} className="border-b border-slate-100">
             <button
@@ -57,23 +121,73 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
               className="w-full text-left py-3.5 flex items-center gap-3"
             >
               <span className="min-w-0 flex-1 text-sm font-bold text-slate-900 leading-snug">{a.question}</span>
-              <span className={`text-xs font-bold whitespace-nowrap ${a.yes ? 'text-rose-600' : 'text-emerald-600'}`}>
-                {a.yes ? 'Yes' : 'No'}
+              <span className={`text-xs font-bold whitespace-nowrap ${active.yes ? 'text-rose-600' : 'text-emerald-600'}`}>
+                {active.yes ? 'Yes' : 'No'}
               </span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
               />
             </button>
             {isOpen ? (
-              a.details.length > 0 ? (
-                <div className="pb-1.5">
-                  {a.details.map((d, i) => (
-                    <DetailRow key={`${d.rowKey}-${i}`} detail={d} />
-                  ))}
-                </div>
-              ) : (
-                <div className="pb-3 text-xs text-slate-500">{a.empty}</div>
-              )
+              <div className="pb-2">
+                {a.modes ? (
+                  <div className="pl-4 pr-1 pb-2 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => switchAllocMode('profit')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                        allocMode === 'profit'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Max Profit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchAllocMode('production')}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                        allocMode === 'production'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      Max Production
+                    </button>
+                  </div>
+                ) : null}
+                {active.details.length > 0 ? (
+                  <div>
+                    {active.note ? (
+                      <div className="pl-4 pr-1 pb-1.5 text-[11px] font-medium text-slate-400">{active.note}</div>
+                    ) : null}
+                    {shownDetails.map((d, i) => (
+                      <DetailRow key={`${d.rowKey}-${i}`} detail={d} />
+                    ))}
+                    {remaining > 0 ? (
+                      <div className="pl-4 pr-1 pt-1 pb-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVisibleCountById((prev) => ({
+                              ...prev,
+                              [a.id]: (prev[a.id] ?? PAGE_SIZE) + PAGE_SIZE
+                            }))
+                          }
+                          className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-2"
+                        >
+                          Show more ({Math.min(PAGE_SIZE, remaining)} of {remaining} remaining)
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="pl-4 pr-1 pb-1.5 text-xs text-slate-500">
+                    {active.note ? <span className="block text-[11px] text-slate-400 mb-1">{active.note}</span> : null}
+                    {active.empty}
+                  </div>
+                )}
+              </div>
             ) : null}
           </div>
         );

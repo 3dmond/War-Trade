@@ -3,6 +3,7 @@
 // Each answer lists the workers and the step to take. The player decides.
 import { evaluateWorker } from './traitRules.js';
 import { getTraitInfo } from './employeeTraits.js';
+import { planToolAllocations } from './toolAllocation.js';
 
 // Traits that cost output or happiness when a bad coworker is present.
 const BAD_PAIR = new Set([
@@ -255,6 +256,34 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
+  // ---------- 9. Do my handled tools need a different allocation? ----------
+  {
+    const profitAlloc = planToolAllocations(rows, companyById, traitCodes, 'profit');
+    const prodAlloc = planToolAllocations(rows, companyById, traitCodes, 'production');
+    const buildModeView = (alloc, label, unit) => ({
+      yes: alloc.changed,
+      details: alloc.actions,
+      note: alloc.changed
+        ? `Only handled tools (currently held by workers) are allocated · +${alloc.totalGain.toFixed(2)}${unit} ${label}`
+        : 'Only handled tools (currently held by workers) are allocated.',
+      empty: alloc.toolCount === 0
+        ? 'No handled tools found on your workers.'
+        : `Your handled tools are already optimized for ${label}.`
+    });
+    const profitView = buildModeView(profitAlloc, 'max profit', '/d');
+    const productionView = buildModeView(prodAlloc, 'max production', ' PP/d');
+
+    answers.push({
+      id: 'toolAlloc',
+      question: 'Do my handled tools need a different allocation?',
+      ...profitView,
+      modes: {
+        profit: profitView,
+        production: productionView
+      }
+    });
+  }
+
   // ---------- 10. Am I missing a good pairing? ----------
   {
     const pairs = [];
@@ -357,7 +386,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // Problems first, most urgent first. All-clear answers come last.
   const ORDER = [
-    'quit', 'fire', 'harm', 'badPair', 'bad', 'move', 'tools',
+    'quit', 'fire', 'harm', 'badPair', 'bad', 'move', 'tools', 'toolAlloc',
     'goodPair', 'idle', 'wage', 'hire'
   ];
   answers.sort((a, b) => {
