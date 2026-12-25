@@ -29,9 +29,9 @@ function DetailRow({ detail }) {
   const hasTool = typeof detail.bonus === 'number' && detail.verb;
   const deltaSign = m && m.delta >= 0 ? '+' : '';
   const deltaClass = m
-    ? (m.mode === 'production'
-        ? 'text-blue-600 font-bold'
-        : (m.delta >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'))
+    ? (m.delta < 0
+        ? 'text-rose-600 font-bold'
+        : (m.mode === 'production' ? 'text-blue-600 font-bold' : 'text-emerald-700 font-bold'))
     : '';
 
   return (
