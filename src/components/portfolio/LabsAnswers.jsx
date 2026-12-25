@@ -164,20 +164,36 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
                     {shownDetails.map((d, i) => (
                       <DetailRow key={`${d.rowKey}-${i}`} detail={d} />
                     ))}
-                    {remaining > 0 ? (
-                      <div className="pl-4 pr-1 pt-1 pb-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setVisibleCountById((prev) => ({
-                              ...prev,
-                              [a.id]: (prev[a.id] ?? PAGE_SIZE) + PAGE_SIZE
-                            }))
-                          }
-                          className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-2"
-                        >
-                          Show more ({Math.min(PAGE_SIZE, remaining)} of {remaining} remaining)
-                        </button>
+                    {remaining > 0 || (visibleCount > PAGE_SIZE && active.details.length > PAGE_SIZE) ? (
+                      <div className="pl-4 pr-1 pt-1 pb-1 flex items-center gap-3">
+                        {remaining > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVisibleCountById((prev) => ({
+                                ...prev,
+                                [a.id]: (prev[a.id] ?? PAGE_SIZE) + PAGE_SIZE
+                              }))
+                            }
+                            className="text-xs font-bold text-slate-600 hover:text-slate-900 underline underline-offset-2"
+                          >
+                            Show more ({Math.min(PAGE_SIZE, remaining)} of {remaining} remaining)
+                          </button>
+                        ) : null}
+                        {visibleCount > PAGE_SIZE && active.details.length > PAGE_SIZE ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVisibleCountById((prev) => ({
+                                ...prev,
+                                [a.id]: Math.max(PAGE_SIZE, (prev[a.id] ?? PAGE_SIZE) - PAGE_SIZE)
+                              }))
+                            }
+                            className="text-xs font-bold text-slate-500 hover:text-slate-900 underline underline-offset-2"
+                          >
+                            Show less
+                          </button>
+                        ) : null}
                       </div>
                     ) : null}
                     {active.summary ? (
