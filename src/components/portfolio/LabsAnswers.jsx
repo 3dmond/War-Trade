@@ -180,6 +180,29 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
                         </button>
                       </div>
                     ) : null}
+                    {active.summary ? (
+                      <div className="pl-4 pr-1 pt-2 mt-1 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-900">
+                          {active.summary.mode === 'production' ? 'Total Production' : 'Total Profit'}
+                        </span>
+                        <span className="font-mono font-semibold">
+                          (<span className="text-slate-900">{formatMetricNum(active.summary.current, active.summary.mode)}</span>
+                          {' - '}
+                          <span className="text-orange-700 font-bold">{formatMetricNum(active.summary.next, active.summary.mode)}</span>
+                          {', '}
+                          <span
+                            className={
+                              active.summary.delta < 0
+                                ? 'text-rose-600 font-bold'
+                                : (active.summary.mode === 'production' ? 'text-blue-600 font-bold' : 'text-emerald-700 font-bold')
+                            }
+                          >
+                            {active.summary.delta >= 0 ? '+' : ''}
+                            {formatMetricNum(active.summary.delta, active.summary.mode)}
+                          </span>)
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
                 ) : (
                   <div className="pl-4 pr-1 pb-1.5 text-xs text-slate-500">

@@ -260,18 +260,25 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
   {
     const profitAlloc = planToolAllocations(rows, companyById, traitCodes, 'profit');
     const prodAlloc = planToolAllocations(rows, companyById, traitCodes, 'production');
-    const buildModeView = (alloc, label, unit) => ({
-      yes: alloc.changed,
-      details: alloc.actions,
-      note: alloc.changed
-        ? `Only handled tools (currently held by workers) are allocated · +${alloc.totalGain.toFixed(2)}${unit} ${label}`
-        : 'Only handled tools (currently held by workers) are allocated.',
-      empty: alloc.toolCount === 0
-        ? 'No handled tools found on your workers.'
-        : `Your handled tools are already optimized for ${label}.`
-    });
-    const profitView = buildModeView(profitAlloc, 'max profit', '/d');
-    const productionView = buildModeView(prodAlloc, 'max production', ' PP/d');
+    const buildModeView = (alloc, label, unit, mode) => {
+      const currentSum = alloc.actions.reduce((s, a) => s + (a.metric?.current || 0), 0);
+      const nextSum = alloc.actions.reduce((s, a) => s + (a.metric?.next || 0), 0);
+      return {
+        yes: alloc.changed,
+        details: alloc.actions,
+        summary: alloc.changed
+          ? { mode, current: currentSum, next: nextSum, delta: alloc.totalGain }
+          : null,
+        note: alloc.changed
+          ? `Only handled tools (currently held by workers) are allocated · +${alloc.totalGain.toFixed(2)}${unit} ${label}`
+          : 'Only handled tools (currently held by workers) are allocated.',
+        empty: alloc.toolCount === 0
+          ? 'No handled tools found on your workers.'
+          : `Your handled tools are already optimized for ${label}.`
+      };
+    };
+    const profitView = buildModeView(profitAlloc, 'max profit', '/d', 'profit');
+    const productionView = buildModeView(prodAlloc, 'max production', ' PP/d', 'production');
 
     answers.push({
       id: 'toolAlloc',
