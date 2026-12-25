@@ -616,7 +616,6 @@ const RULES = {
         state: 'idle',
         now: 'Needs 30 days at the same company',
         best: '+20% output after 30 days at the same company',
-        step: 'Keep them at this company for 30 days',
         gapPct: 20
       };
     }
@@ -632,7 +631,7 @@ const RULES = {
       state: 'idle',
       now: `Needs 30 days at this company (${Math.floor(c.tenureDays)} days now)`,
       best: '+20% output after 30 days at the same company',
-      step: `Keep them here ${left} more day${left === 1 ? '' : 's'} → +20% output`,
+      step: left <= 3 ? `Keep them here ${left} more day${left === 1 ? '' : 's'} → +20% output` : undefined,
       gapPct: 20
     };
   },
@@ -649,9 +648,9 @@ const RULES = {
       state: cur > 0 ? 'partial' : 'idle',
       now: cur > 0 ? `+${cur} ${stat} so far` : 'No bonus yet',
       best: `Up to +4 ${stat} (+1 every 10 days at the same company)`,
-      step: nextIn
+      step: nextIn !== null && nextIn <= 3
         ? `Keep them here ${nextIn} more day${nextIn === 1 ? '' : 's'} for +1 ${stat}`
-        : 'Keep them at the same company for 10 days per point',
+        : undefined,
       gapFlat: stat === 'production' ? 1 : 0,
       stepNote: stat === 'production' ? null : `+1 ${stat}`
     };
@@ -709,13 +708,13 @@ const RULES = {
         gapFlat: -cur
       };
     }
-    // Warn 5 days before the next Burnout step (day 20, 40 or 60), so the
+    // Warn 3 days before the next Burnout step (day 20, 40 or 60), so the
     // player can move the worker before the penalty starts.
     const tenure = c.tenureDays;
     if (typeof tenure === 'number') {
       const nextDay = (Math.floor(tenure / 20) + 1) * 20;
       const left = nextDay - tenure;
-      if (nextDay <= 60 && left <= 5) {
+      if (nextDay <= 60 && left <= 3) {
         const days = Math.max(1, Math.ceil(left));
         return {
           state: 'bad',
