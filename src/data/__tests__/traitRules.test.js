@@ -28,7 +28,7 @@ describe('countdown traits 3-day threshold', () => {
     ];
     const farIdle = buildLabsAnswers(far, new Map()).answers.find((a) => a.id === 'idle');
     expect(farIdle.yes).toBe(false);
-    expect(farIdle.details).toHaveLength(0);
+    expect(farIdle.passiveNotes).toHaveLength(0);
 
     // 27.5 days tenure -> 3 days left (ceil(2.5) = 3)
     const near = [
@@ -36,8 +36,8 @@ describe('countdown traits 3-day threshold', () => {
       makeWorkerWithTenure(27.5, [{ code: 'diamondInTheRough', arg: 'production' }])
     ];
     const nearIdle = buildLabsAnswers(near, new Map()).answers.find((a) => a.id === 'idle');
-    expect(nearIdle.yes).toBe(true);
-    expect(nearIdle.details).toHaveLength(2);
+    expect(nearIdle.yes).toBe(false);
+    expect(nearIdle.passiveNotes).toHaveLength(2);
   });
 
   it('only warns for burnout when <= 3 days remain before penalty', () => {

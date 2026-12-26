@@ -50,21 +50,21 @@ function DetailRow({ detail }) {
             {detail.pct !== null && detail.pct !== undefined ? (
               <span className="text-slate-400 font-mono"> ({detail.pct}%)</span>
             ) : null}
-            {m ? (
-              <span className="ml-1.5 font-mono">
-                (<span className="text-slate-900">{formatMetricNum(m.current, m.mode)}</span>
-                {' - '}
-                <span className="text-orange-700 font-bold">{formatMetricNum(m.next, m.mode)}</span>
-                {', '}
-                <span className={deltaClass}>
-                  {deltaSign}{formatMetricNum(m.delta, m.mode)}
-                </span>)
-              </span>
-            ) : null}
           </>
         ) : (
           detail.action
         )}
+        {m ? (
+          <span className="ml-1.5 font-mono">
+            (<span className="text-slate-900">{formatMetricNum(m.current, m.mode)}</span>
+            {' - '}
+            <span className="text-orange-700 font-bold">{formatMetricNum(m.next, m.mode)}</span>
+            {', '}
+            <span className={deltaClass}>
+              {deltaSign}{formatMetricNum(m.delta, m.mode)}
+            </span>)
+          </span>
+        ) : null}
       </span>
     </div>
   );
@@ -84,13 +84,13 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
   // All answers start closed. Leaving the Lab unmounts this view, so the
   // next visit starts with every answer closed again.
   const [openId, setOpenId] = useState(null);
-  const [allocMode, setAllocMode] = useState('profit');
+  const [allocModeById, setAllocModeById] = useState({});
   const [visibleCountById, setVisibleCountById] = useState({});
   const toggle = (id) => setOpenId(openId === id ? null : id);
 
-  const switchAllocMode = (mode) => {
-    setAllocMode(mode);
-    setVisibleCountById((prev) => ({ ...prev, toolAlloc: PAGE_SIZE }));
+  const switchAllocMode = (id, mode) => {
+    setAllocModeById((prev) => ({ ...prev, [id]: mode }));
+    setVisibleCountById((prev) => ({ ...prev, [id]: PAGE_SIZE }));
   };
 
   if (rows.length === 0) {
@@ -107,10 +107,12 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
     <div className="max-w-4xl">
       {answers.map((a) => {
         const isOpen = openId === a.id;
-        const active = a.modes ? (a.modes[allocMode] || a.modes.profit) : a;
+        const rowMode = allocModeById[a.id] || 'profit';
+        const active = a.modes ? (a.modes[rowMode] || a.modes.profit) : a;
         const visibleCount = visibleCountById[a.id] ?? PAGE_SIZE;
         const shownDetails = active.details.slice(0, visibleCount);
         const remaining = active.details.length - shownDetails.length;
+        const passiveNotes = active.passiveNotes || a.passiveNotes || [];
 
         return (
           <div key={a.id} className="border-b border-slate-100">
@@ -122,7 +124,7 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
             >
               <span className="min-w-0 flex-1 text-sm font-bold text-slate-900 leading-snug">{a.question}</span>
               <span className={`text-xs font-bold whitespace-nowrap ${active.yes ? 'text-rose-600' : 'text-emerald-600'}`}>
-                {active.yes ? 'Yes' : 'No'}
+                {active.yes ? `Yes${active.details.length > 0 ? ` (${active.details.length})` : ''}` : 'No'}
               </span>
               <ChevronDown
                 className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -134,9 +136,9 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
                   <div className="pl-4 pr-1 pb-2 flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => switchAllocMode('profit')}
+                      onClick={() => switchAllocMode(a.id, 'profit')}
                       className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
-                        allocMode === 'profit'
+                        rowMode === 'profit'
                           ? 'bg-slate-900 text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
@@ -145,9 +147,9 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => switchAllocMode('production')}
+                      onClick={() => switchAllocMode(a.id, 'production')}
                       className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
-                        allocMode === 'production'
+                        rowMode === 'production'
                           ? 'bg-slate-900 text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
@@ -226,6 +228,13 @@ export default function LabsAnswers({ rows = [], companies = [] }) {
                     {active.empty}
                   </div>
                 )}
+                {passiveNotes.length > 0 ? (
+                  <div className="pl-4 pr-1 pt-1.5 pb-1 text-[11px] text-slate-400 space-y-0.5">
+                    {passiveNotes.map((note, idx) => (
+                      <div key={idx}>{note}</div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

@@ -105,6 +105,7 @@ const SORT_VALUE = {
   wage: (w) => w.dailyWage || 0,
   profit: (w) => w.dailyProfit || 0,
   production: (w) => w.dailyPp || 0,
+  baseProd: (w) => w.basePp || 0,
   bonus: (w) => w.productionBonus || 0,
   wagePp: (w) => w.wagePerPp || 0,
   happiness: (w) => (typeof w.happiness === 'number' ? w.happiness : -1),
@@ -168,6 +169,7 @@ function WorkerRows({ rows }) {
               )}
             </td>
             <td className="px-3 py-1.5 text-right font-bold text-slate-900">{pp(w.dailyPp)}</td>
+            <td className="px-3 py-1.5 text-right text-slate-600">{pp(w.basePp)}</td>
             <td className="px-3 py-1.5 text-right font-bold text-emerald-700">
               +{Math.round(w.productionBonus)}%
             </td>
@@ -337,6 +339,7 @@ function WorkerHead({ sortKey, sortDir, onSort }) {
         <SortHeader label="Wage / day" k="wage" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Profit / day" k="profit" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Production / day" k="production" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+        <SortHeader label="Base Prod / day" k="baseProd" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="PP bonus" k="bonus" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Wage / PP" k="wagePp" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Happiness" k="happiness" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
@@ -519,6 +522,14 @@ export default function WorkersSection({ companies = [] }) {
         const trainedProduction = typeof w.trainedProduction === 'number'
           ? w.trainedProduction
           : (typeof w._raw?.trained?.production === 'number' ? w._raw.trained.production : 0);
+        const totalBonus = typeof w.productionBonus === 'number'
+          ? w.productionBonus
+          : (typeof w.productionBonusData?.total === 'number' ? w.productionBonusData.total : 0);
+        const baseProdStat = typeof w.baseProduction === 'number' ? w.baseProduction : (w._raw?.base?.production ?? 0);
+        const statTotal = w.breakdown?.production?.total ?? (baseProdStat + trainedProduction);
+        const basePp = dailyPp > 0 && totalBonus > -90
+          ? dailyPp / (1 + totalBonus / 100)
+          : (statTotal > 0 ? statTotal * 6 : 0);
 
         list.push({
           ...w,
@@ -534,6 +545,7 @@ export default function WorkersSection({ companies = [] }) {
           countryName: w.countryName || w.nationalityName || 'Unknown',
           flagEmoji: w.flagEmoji || getCountryFlag(w.nationalityCode || w.countryCode) || '🌐',
           dailyPp,
+          basePp,
           dailyWage,
           dailyValue,
           dailyProfit,

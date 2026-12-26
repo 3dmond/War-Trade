@@ -4,6 +4,7 @@
 import { evaluateWorker } from './traitRules.js';
 import { getTraitInfo } from './employeeTraits.js';
 import { planToolAllocations } from './toolAllocation.js';
+import { planCompanyMoves } from './companyMoves.js';
 
 // Traits that cost output or happiness when a bad coworker is present.
 const BAD_PAIR = new Set([
@@ -118,6 +119,49 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
     });
   }
 
+  // ---------- 1b. Are any workers retiring soon? (<3 days) ----------
+  {
+    const DAY_MS = 86400000;
+    const now = Date.now();
+    const expiring = [];
+    active.forEach(({ w }) => {
+      const retireDays = typeof w.retireInDays === 'number' ? w.retireInDays : null;
+      const rawContract = w.contractUntil || w._raw?.contractUntil || null;
+      const contractMs = rawContract ? new Date(rawContract).getTime() : NaN;
+      const contractDays = Number.isFinite(contractMs) ? (contractMs - now) / DAY_MS : null;
+
+      const retireSoon = retireDays !== null && retireDays < 3;
+      const contractSoon = contractDays !== null && contractDays >= 0 && contractDays < 3;
+      if (!retireSoon && !contractSoon) return;
+
+      const minDays = Math.min(
+        retireSoon ? retireDays : Infinity,
+        contractSoon ? Math.ceil(contractDays) : Infinity
+      );
+      const parts = [];
+      if (retireSoon) {
+        parts.push(retireDays <= 0 ? 'Retiring today' : `Retires in ${retireDays}d`);
+      }
+      if (contractSoon) {
+        const cd = Math.max(0, Math.ceil(contractDays));
+        parts.push(cd === 0 ? 'Contract expires today' : `Contract expires in ${cd}d`);
+      }
+      if (w.toolBonus > 0) {
+        parts.push(`Unassign AnvilBreaker +${w.toolBonus}%`);
+      }
+      expiring.push({ w, minDays, action: parts.join(' · ') });
+    });
+    expiring.sort((a, b) => a.minDays - b.minDays);
+    const details = expiring.map(({ w, action }) => makeDetail(w, { action }));
+    answers.push({
+      id: 'retire',
+      question: 'Are any workers retiring soon?',
+      yes: details.length > 0,
+      details,
+      empty: 'No worker is retiring or expiring within 3 days.'
+    });
+  }
+
   // ---------- 2. Am I losing money on anyone? ----------
   {
     const losers = active
@@ -195,47 +239,76 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // ---------- 5. Do any bad traits need a fix? ----------
   {
-    const bad = [];
+    const actionable = [];
+    const passive = [];
     active.forEach(({ w, items }) => {
       items.forEach((item) => {
         if (item.state !== 'bad' || !item.step) return;
         if (BAD_PAIR.has(item.code) || QUIT.has(item.code) || HARM.has(item.code)) return;
-        bad.push({ w, item });
+        if (isWaiting(item)) passive.push({ w, item });
+        else actionable.push({ w, item });
       });
     });
-    bad.sort((a, b) => {
-      const aw = isWaiting(a.item) ? 1 : 0;
-      const bw = isWaiting(b.item) ? 1 : 0;
-      if (aw !== bw) return aw - bw;
-      return (b.item.impact?.pp || 0) - (a.item.impact?.pp || 0);
-    });
-    const details = bad.map(({ w, item }) => itemDetail(w, item));
+    actionable.sort((a, b) => (b.item.impact?.pp || 0) - (a.item.impact?.pp || 0));
+    const details = actionable.map(({ w, item }) => itemDetail(w, item));
+    const passiveNotes = passive.map(({ w, item }) => `${w.name || 'Worker'}: ${item.step}`);
     answers.push({
       id: 'bad',
       question: 'Do any bad traits need a fix?',
       yes: details.length > 0,
       details,
+      passiveNotes,
       empty: 'No trait is hurting output now.'
     });
   }
 
   // ---------- 6. Should anyone move company? ----------
   {
-    const moves = [];
+    const traitMoves = [];
     active.forEach(({ w, items }) => {
       items.forEach((item) => {
         if (!item.step || !item.big || GOOD_PAIR.has(item.code)) return;
-        moves.push({ w, item });
+        traitMoves.push({ w, item });
       });
     });
-    moves.sort((a, b) => ((b.item.impact?.pp || 0) - (a.item.impact?.pp || 0)));
-    const details = moves.map(({ w, item }) => makeDetail(w, { action: item.step }));
+    traitMoves.sort((a, b) => ((b.item.impact?.pp || 0) - (a.item.impact?.pp || 0)));
+    const traitDetails = traitMoves.map(({ w, item }) => makeDetail(w, { action: item.step }));
+
+    const profitMoves = planCompanyMoves(rows, companyById, 'profit');
+    const prodMoves = planCompanyMoves(rows, companyById, 'production');
+
+    const buildMoveView = (plan, label, unit, mode) => {
+      const merged = [...traitDetails];
+      const seenKeys = new Set(traitDetails.map((d) => d.rowKey));
+      plan.actions.forEach((a) => {
+        if (!seenKeys.has(a.rowKey)) merged.push(a);
+      });
+      const currentSum = plan.actions.reduce((s, a) => s + (a.metric?.current || 0), 0);
+      const nextSum = plan.actions.reduce((s, a) => s + (a.metric?.next || 0), 0);
+      return {
+        yes: merged.length > 0,
+        details: merged,
+        summary: plan.changed
+          ? { mode, current: currentSum, next: nextSum, delta: plan.totalGain }
+          : null,
+        note: plan.changed
+          ? `Open-slot moves & company swaps · +${plan.totalGain.toFixed(2)}${unit} ${label}`
+          : null,
+        empty: `No worker gains more in another company (${label}).`
+      };
+    };
+
+    const profitView = buildMoveView(profitMoves, 'max profit', '/d', 'profit');
+    const productionView = buildMoveView(prodMoves, 'max production', ' PP/d', 'production');
+
     answers.push({
       id: 'move',
       question: 'Should anyone move company?',
-      yes: details.length > 0,
-      details,
-      empty: 'No worker gains more in another company.'
+      ...profitView,
+      modes: {
+        profit: profitView,
+        production: productionView
+      }
     });
   }
 
@@ -244,9 +317,16 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
   // condition, so low condition is not a problem. Tool condition shows in the roster.
   {
     const broken = active.filter(({ w }) => w.toolBroken);
-    const details = broken.map(({ w }) => makeDetail(w, {
-      action: 'Replace the broken tool'
-    }));
+    const details = broken.map(({ w }) => {
+      const codes = traitCodes(w);
+      let action = 'Replace the broken tool';
+      if (codes.has('improviser')) {
+        action = 'Remove broken tool (+25% Improviser bonus instead)';
+      } else if (codes.has('handy')) {
+        action = 'Replace the broken tool (unlocks +40% Handy bonus)';
+      }
+      return makeDetail(w, { action });
+    });
     answers.push({
       id: 'tools',
       question: 'Are any tools broken?',
@@ -314,27 +394,26 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // ---------- 11. Is any good trait not working? ----------
   {
-    const waiting = [];
+    const actionable = [];
+    const passive = [];
     active.forEach(({ w, items }) => {
       items.forEach((item) => {
         if (!item.step || item.big || item.passive) return;
         if (item.state !== 'idle' && item.state !== 'partial') return;
         if (BAD_PAIR.has(item.code) || GOOD_PAIR.has(item.code) || QUIT.has(item.code) || HARM.has(item.code)) return;
-        waiting.push({ w, item });
+        if (isWaiting(item)) passive.push({ w, item });
+        else actionable.push({ w, item });
       });
     });
-    waiting.sort((a, b) => {
-      const aw = isWaiting(a.item) ? 1 : 0;
-      const bw = isWaiting(b.item) ? 1 : 0;
-      if (aw !== bw) return aw - bw;
-      return (b.item.impact?.pp || 0) - (a.item.impact?.pp || 0);
-    });
-    const details = waiting.map(({ w, item }) => itemDetail(w, item));
+    actionable.sort((a, b) => (b.item.impact?.pp || 0) - (a.item.impact?.pp || 0));
+    const details = actionable.map(({ w, item }) => itemDetail(w, item));
+    const passiveNotes = passive.map(({ w, item }) => `${w.name || 'Worker'}: ${item.step}`);
     answers.push({
       id: 'idle',
       question: 'Is any good trait not working?',
       yes: details.length > 0,
       details,
+      passiveNotes,
       empty: 'Every good trait that can work now is working.'
     });
   }
@@ -393,7 +472,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // Problems first, most urgent first. All-clear answers come last.
   const ORDER = [
-    'quit', 'fire', 'harm', 'badPair', 'bad', 'move', 'tools', 'toolAlloc',
+    'quit', 'retire', 'fire', 'harm', 'badPair', 'bad', 'move', 'tools', 'toolAlloc',
     'goodPair', 'idle', 'wage', 'hire'
   ];
   answers.sort((a, b) => {
