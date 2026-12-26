@@ -171,11 +171,11 @@ function WorkerRows({ rows }) {
             </td>
             <td className="px-3 py-1.5 text-right font-bold text-slate-900">{pp(w.dailyPp)}</td>
             <td className="px-3 py-1.5 text-right text-slate-600">{pp(w.basePp)}</td>
-            <td className={`px-3 py-1.5 text-right font-bold ${w.bonusPp > 0 ? 'text-emerald-700' : w.bonusPp < 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+            <td className={`px-3 py-1.5 text-right font-bold ${w.bonusPp > 0 ? 'text-blue-600' : w.bonusPp < 0 ? 'text-rose-600' : 'text-slate-500'}`}>
               {w.bonusPp > 0 ? '+' : ''}{pp(w.bonusPp)}
             </td>
-            <td className="px-3 py-1.5 text-right font-bold text-emerald-700">
-              +{Math.round(w.productionBonus)}%
+            <td className={`px-3 py-1.5 text-right font-bold ${w.productionBonus < 0 ? 'text-rose-600' : 'text-orange-700'}`}>
+              {w.productionBonus >= 0 ? '+' : ''}{Math.round(w.productionBonus)}%
             </td>
             <td className="px-3 py-1.5 text-right text-slate-600" title={`Game value per PP: ${w.valuePerPp.toFixed(4)}`}>
               {w.wagePerPp > 0 ? w.wagePerPp.toFixed(3) : '—'}
