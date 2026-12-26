@@ -88,6 +88,7 @@ export default function App() {
   portfolioKeyRef.current = portfolioKey;
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
+  const portfolioScrollRef = useRef(null);
   const portfolioHoldRef = useRef(null);
   const portfolioHoldTimerRef = useRef(null);
   const ranksLeftAtRef = useRef(null);
@@ -122,6 +123,16 @@ export default function App() {
   useEffect(() => {
     saveRoute({ warEraTab: activeTab, terminalItemCode, focusCompanyId, portfolioKey });
   }, [activeTab, terminalItemCode, focusCompanyId, portfolioKey]);
+
+  // Always start at the top when switching tabs or returning to a page.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    if (portfolioScrollRef.current) {
+      portfolioScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab, portfolioKey, focusCompanyId]);
 
   // Keep one browser history entry per tab, so Back returns to the previous
   // tab instead of leaving the whole site.
@@ -505,7 +516,7 @@ export default function App() {
         )}
 
         {activeTab === 'portfolio' && (
-          <div className="flex-1 w-full overflow-y-auto flex flex-col">
+          <div ref={portfolioScrollRef} className="flex-1 w-full overflow-y-auto flex flex-col">
             <CompanyPortfolio
               key={portfolioKey}
               dossier={dossier}

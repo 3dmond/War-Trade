@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyCountryToggle } from '../countryToggle';
+import { applyCountryToggle, sortCountriesSelectedFirst } from '../countryToggle';
 
 describe('applyCountryToggle', () => {
   it('blocks adding a 13th country', () => {
@@ -29,5 +29,24 @@ describe('applyCountryToggle', () => {
   it('keeps home country last when unselecting', () => {
     const { next } = applyCountryToggle(['a', 'home', 'b'], 'a', 'home', 12);
     expect(next).toEqual(['b', 'home']);
+  });
+});
+
+describe('sortCountriesSelectedFirst', () => {
+  const options = [
+    { id: 'c1', name: 'Argentina' },
+    { id: 'c2', name: 'Brazil' },
+    { id: 'c3', name: 'Canada' },
+    { id: 'c4', name: 'Denmark' }
+  ];
+
+  it('places already-selected countries at the top while preserving relative order', () => {
+    const sorted = sortCountriesSelectedFirst(options, ['c4', 'c2']);
+    expect(sorted.map((c) => c.id)).toEqual(['c2', 'c4', 'c1', 'c3']);
+  });
+
+  it('returns the original order when nothing is selected', () => {
+    const sorted = sortCountriesSelectedFirst(options, []);
+    expect(sorted.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
   });
 });

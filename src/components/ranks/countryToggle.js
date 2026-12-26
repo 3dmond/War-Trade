@@ -20,3 +20,18 @@ export function applyCountryToggle(current, id, homeId, limit = 12) {
   const ordered = added.includes(homeId) ? [...withoutHome, homeId] : withoutHome;
   return { next: ordered, limitReached: false };
 }
+
+// Put already-selected countries at the top of the list so they are easy to
+// spot and uncheck, while preserving the relative order of each group.
+export function sortCountriesSelectedFirst(options, selectedIds) {
+  const list = Array.isArray(options) ? options : [];
+  const selected = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+  if (selected.size === 0) return list;
+  const checked = [];
+  const unchecked = [];
+  list.forEach((c) => {
+    if (selected.has(c.id)) checked.push(c);
+    else unchecked.push(c);
+  });
+  return [...checked, ...unchecked];
+}

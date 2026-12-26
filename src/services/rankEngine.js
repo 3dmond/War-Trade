@@ -359,6 +359,35 @@ export async function scanCountry({ country, snapshot, ppMoney, onProgress, onPa
   return next;
 }
 
+/**
+ * Scan a single player's companies and workforce so they can be dropped into
+ * another country's rankings without scanning their entire home country.
+ */
+export async function scanSinglePlayer(userId) {
+  if (!userId) return null;
+  const ppMoney = await api.getPpMoneyValues().catch(() => ({}));
+  const companyMap = await fetchCompanyIdsBulk([userId]);
+  const companyIds = companyMap.get(userId) || [];
+  const workforce = companyIds.length ? await fetchWorkforceBulk(companyIds) : new Map();
+  const noCode = companyIds.filter((companyId) => {
+    const wf = workforce.get(companyId);
+    if (!wf) return false;
+    return !(wf.employees || []).some((e) => e?.estimate?.itemCode);
+  });
+  if (noCode.length > 0) {
+    const codes = await fetchCompanyCodesBulk(noCode);
+    noCode.forEach((companyId) => {
+      const wf = workforce.get(companyId);
+      if (wf && codes.get(companyId)) wf.itemCode = codes.get(companyId);
+    });
+  }
+  return buildPlayerRecord(
+    userId,
+    companyIds.map((companyId) => ({ companyId, ...(workforce.get(companyId) || {}) })),
+    ppMoney
+  );
+}
+
 function matchesAge(worker, filters) {
   if (!filters?.age || filters.age === 'all') return true;
   if (worker.age === null || worker.age === undefined) return false;

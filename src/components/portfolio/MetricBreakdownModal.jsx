@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   X, 
   ExternalLink, 
@@ -753,6 +753,14 @@ export default function MetricBreakdownModal({
     };
   }, [companies, prices]);
 
+  const bodyScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (isOpen && bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
+    }
+  }, [isOpen, activeMetric]);
+
   if (!isOpen) return null;
 
   const metricTheme = METRIC_THEMES[activeMetric] || METRIC_THEMES.valuation;
@@ -814,7 +822,7 @@ export default function MetricBreakdownModal({
         </div>
 
         {/* Modal Body / Scrollable Content Area */}
-        <div className={`flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 ${metricTheme.bodyBg}`}>
+        <div ref={bodyScrollRef} className={`flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 ${metricTheme.bodyBg}`}>
 
           {/* 1. PORTFOLIO VALUATION BREAKDOWN */}
           {activeMetric === 'valuation' && (

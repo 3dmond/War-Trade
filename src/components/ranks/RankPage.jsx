@@ -9,7 +9,10 @@ import {
   Loader2,
   ChevronDown,
   Check,
-  Globe
+  Globe,
+  Plus,
+  UserPlus,
+  UserCheck
 } from 'lucide-react';
 import { api } from '../../services/wareraApi';
 import CompanyBreakdown from './CompanyBreakdown';
@@ -21,7 +24,8 @@ import {
   buildRankHistory,
   snapshotPlayers,
   filterWorkers,
-  snapshotWorkers
+  snapshotWorkers,
+  scanSinglePlayer
 } from '../../services/rankEngine';
 import { ensureNames, mergeRankStates, useCountriesRank, cancelCountryScan } from '../../services/rankStore';
 import { readRankMeta, writeRankMeta } from '../../services/rankCache';
@@ -207,9 +211,20 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   const [countries, setCountries] = useState([]);
   const [countryIds, setCountryIds] = useState(null);
   const [countryMenuOpen, setCountryMenuOpen] = useState(false);
+  const [addCountryMenuOpen, setAddCountryMenuOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [countryLimitOpen, setCountryLimitOpen] = useState(false);
   const countryMenuRef = useRef(null);
+  const addCountryMenuRef = useRef(null);
+  // Drop the current synced player into the selected country rankings.
+  const [dropPlayer, setDropPlayer] = useState(false);
+  const [droppedPlayerData, setDroppedPlayerData] = useState({
+    userId: null,
+    record: null,
+    wealth: null,
+    loading: false,
+    error: ''
+  });
   // A fresh page load always starts from the default local country selection.
   const [globalMode, setGlobalMode] = useState(false);
   const [globalSelected, setGlobalSelected] = useState(false);
@@ -217,6 +232,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   const [expandedContinents, setExpandedContinents] = useState(() => new Set());
   const [globalPanelOpen, setGlobalPanelOpen] = useState(false);
   const globalPanelRef = useRef(null);
+  const pageScrollRef = useRef(null);
+  const tableScrollRef = useRef(null);
   const [boardId, setBoardId] = useState('playerNetWorth');
   // Which part of net worth the citizen board ranks by.
   const [netMetric, setNetMetric] = useState('total');
@@ -246,6 +263,17 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   // Worker details popup, opened by clicking a worker on the Workers board.
   const [workerDetails, setWorkerDetails] = useState(null);
   const [workerLoadingId, setWorkerLoadingId] = useState(null);
+  // Always start at the top when switching boards, pages, filters, or metrics.
+  useEffect(() => {
+    if (pageScrollRef.current) {
+      pageScrollRef.current.scrollTop = 0;
+    }
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
+      tableScrollRef.current.scrollLeft = 0;
+    }
+  }, [boardId, pageStart, countryId, companyRange, netMetric, workerMetric, globalMode, globalSelected]);
+
   // Feedback while another player's profile loads from a name click.
   const [playerOpening, setPlayerOpening] = useState(null);
   const [linkError, setLinkError] = useState('');
@@ -324,7 +352,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     if (!countryIds && localCountries.length > 0) setCountryIds(localCountries.map((c) => c.id));
   }, [countryIds, localCountries]);
 
-  // Close the country menu on a click outside it.
+  // Close the single-country menu on a click outside it.
   useEffect(() => {
     if (!countryMenuOpen) return undefined;
     const onDown = (event) => {
@@ -335,6 +363,18 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [countryMenuOpen]);
+
+  // Close the Add country menu on a click outside it.
+  useEffect(() => {
+    if (!addCountryMenuOpen) return undefined;
+    const onDown = (event) => {
+      if (addCountryMenuRef.current && !addCountryMenuRef.current.contains(event.target)) {
+        setAddCountryMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [addCountryMenuOpen]);
 
   // Close the global panel on a click outside it. The global scope stays on;
   // the globe button turns it off.
@@ -360,7 +400,31 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       setGlobalPanelOpen(false);
       resetBoardView();
     }
+    setAddCountryMenuOpen(false);
+    setCountrySearch('');
     setCountryMenuOpen((open) => !open);
+  };
+
+  const openAddCountryMenu = () => {
+    if (globalMode) {
+      setGlobalMode(false);
+      setGlobalPanelOpen(false);
+      resetBoardView();
+    }
+    setCountryMenuOpen(false);
+    setCountrySearch('');
+    setAddCountryMenuOpen((open) => !open);
+  };
+
+  const selectSingleCountry = (id) => {
+    if (globalMode) {
+      setGlobalMode(false);
+      setGlobalPanelOpen(false);
+    }
+    setCountryIds([id]);
+    setCountryMenuOpen(false);
+    setCountrySearch('');
+    resetBoardView();
   };
 
   const toggleGlobalMode = () => {
@@ -376,6 +440,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       return;
     }
     setCountryMenuOpen(false);
+    setAddCountryMenuOpen(false);
     setGlobalMode(true);
     setGlobalPanelOpen(true);
     resetBoardView();
@@ -486,6 +551,97 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
 
   const board = BOARDS.find((b) => b.id === boardId) || BOARDS[0];
 
+  const currentUserId = currentUser?._id || currentUser?.id || null;
+  const playerAlreadyInSelection = Boolean(
+    currentUserId && (selectedIds.includes(currentUser?.country) || snapshot?.players?.[currentUserId])
+  );
+
+  // When "Drop player in search" is active and the current player is not in
+  // the selected countries, scan just that player's companies and net worth.
+  useEffect(() => {
+    if (!dropPlayer || !currentUserId || playerAlreadyInSelection) return undefined;
+    if (droppedPlayerData.userId === currentUserId && droppedPlayerData.record && droppedPlayerData.wealth) {
+      return undefined;
+    }
+    let cancelled = false;
+    setDroppedPlayerData((prev) => ({ ...prev, userId: currentUserId, loading: true, error: '' }));
+    Promise.all([
+      scanSinglePlayer(currentUserId),
+      api.getUsersWealth([currentUserId]).catch(() => ({}))
+    ])
+      .then(([record, wealthMap]) => {
+        if (cancelled) return;
+        setDroppedPlayerData({
+          userId: currentUserId,
+          record,
+          wealth: wealthMap?.[currentUserId] || null,
+          loading: false,
+          error: record ? '' : 'Could not load player stats.'
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setDroppedPlayerData((prev) => ({
+          ...prev,
+          userId: currentUserId,
+          loading: false,
+          error: err?.message || 'Could not load player stats.'
+        }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    dropPlayer,
+    currentUserId,
+    playerAlreadyInSelection,
+    droppedPlayerData.userId,
+    droppedPlayerData.record,
+    droppedPlayerData.wealth
+  ]);
+
+  const countryById = useMemo(() => {
+    const map = {};
+    countries.forEach((c) => { map[c.id] = c; });
+    return map;
+  }, [countries]);
+
+  const isPlayerDroppedIn = Boolean(
+    dropPlayer
+    && currentUserId
+    && !playerAlreadyInSelection
+    && droppedPlayerData.userId === currentUserId
+    && droppedPlayerData.record
+  );
+
+  const effectiveSnapshot = useMemo(() => {
+    if (!snapshot) return snapshot;
+    if (!isPlayerDroppedIn) return snapshot;
+    const homeMeta = countryById[currentUser?.country];
+    return {
+      ...snapshot,
+      players: {
+        ...(snapshot.players || {}),
+        [currentUserId]: {
+          ...droppedPlayerData.record,
+          id: currentUserId,
+          countryId: currentUser?.country || null,
+          countryCode: homeMeta?.code || currentUser?.countryCode || 'HQ',
+          countryName: homeMeta?.name || 'Dropped in',
+          isDroppedIn: true
+        }
+      }
+    };
+  }, [
+    snapshot,
+    isPlayerDroppedIn,
+    currentUserId,
+    droppedPlayerData.record,
+    countryById,
+    currentUser?.country,
+    currentUser?.countryCode
+  ]);
+
   // Reset to the first page when the countries, board or company range changes.
   useEffect(() => {
     setPageStart(0);
@@ -493,8 +649,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
 
   // Ranks state is never persisted: a page reload returns to the default view.
   const rankings = useMemo(
-    () => buildRankings(snapshot, filters, workerMetric),
-    [snapshot, filters, workerMetric]
+    () => buildRankings(effectiveSnapshot, filters, workerMetric),
+    [effectiveSnapshot, filters, workerMetric]
   );
 
   // Total net worth uses the game's own global userWealth ranking. It arrives
@@ -507,11 +663,6 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   // No global or continental ranking any more: regions are the largest scope.
   const useRankingTotal = false;
   const needsWealth = board.type === 'netWorth';
-  const countryById = useMemo(() => {
-    const map = {};
-    countries.forEach((c) => { map[c.id] = c; });
-    return map;
-  }, [countries]);
   const rankingNeeded = useRankingTotal ? pageStart + pageSizeFor(pageStart) : 0;
   const ranking = useWealthRanking({
     countryIds: selectedIds,
@@ -520,7 +671,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     enabled: useRankingTotal
   });
 
-  const citizenKey = snapshot ? Object.keys(snapshot.players || {}).sort().join(',') : '';
+  const citizenKey = effectiveSnapshot ? Object.keys(effectiveSnapshot.players || {}).sort().join(',') : '';
   const citizenIds = useMemo(() => (citizenKey ? citizenKey.split(',') : []), [citizenKey]);
   const wealthCountryIds = useMemo(
     () => (needsWealth ? selectedIds : []),
@@ -536,20 +687,25 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     });
     return map;
   }, [snapshot, needsWealth]);
-  const { wealth, loading: wealthLoading, error: wealthError } = useCountriesNetWorth(
+  const { wealth: countryWealth, loading: wealthLoading, error: wealthError } = useCountriesNetWorth(
     wealthCountryIds,
     idsByCountry
   );
+  const wealth = useMemo(() => {
+    if (!isPlayerDroppedIn || !droppedPlayerData.wealth) return countryWealth;
+    if (countryWealth?.[currentUserId]) return countryWealth;
+    return { ...(countryWealth || {}), [currentUserId]: droppedPlayerData.wealth };
+  }, [countryWealth, isPlayerDroppedIn, currentUserId, droppedPlayerData.wealth]);
   // Rank by total first, so other filters can show how far a citizen moves.
   const totalRanks = useMemo(() => {
-    if (!snapshot || useRankingTotal) return {};
+    if (!effectiveSnapshot || useRankingTotal) return {};
     const map = {};
     citizenIds
       .map((id) => ({ id, value: typeof wealth?.[id]?.total === 'number' ? wealth[id].total : 0 }))
       .sort((a, b) => b.value - a.value)
       .forEach((row, index) => { map[row.id] = index + 1; });
     return map;
-  }, [wealth, citizenIds, snapshot, useRankingTotal]);
+  }, [wealth, citizenIds, effectiveSnapshot, useRankingTotal]);
 
   const netRows = useMemo(() => {
     if (useRankingTotal) {
@@ -581,12 +737,12 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       }
       return list;
     }
-    if (!snapshot) return [];
+    if (!effectiveSnapshot) return [];
     const list = [];
     citizenIds.forEach((id) => {
       const stats = wealth?.[id] || null;
       const value = stats && typeof stats[netMetric] === 'number' ? stats[netMetric] : -Infinity;
-      const player = snapshot.players?.[id] || {};
+      const player = effectiveSnapshot.players?.[id] || {};
       list.push({
         id,
         wealth: stats,
@@ -594,7 +750,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
         totalRank: totalRanks[id] || null,
         countryId: player.countryId,
         countryCode: player.countryCode,
-        countryName: player.countryName
+        countryName: player.countryName,
+        isDroppedIn: Boolean(player.isDroppedIn)
       });
     });
     list.sort((a, b) => b.value - a.value);
@@ -606,7 +763,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
     selectedIds,
     countryById,
     breakdownWealth,
-    snapshot,
+    effectiveSnapshot,
     wealth,
     citizenIds,
     netMetric,
@@ -724,8 +881,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       : metricKey;
 
   const snapshotWorkerRows = useMemo(
-    () => (snapshot ? snapshotWorkers(snapshot) : []),
-    [snapshot]
+    () => (effectiveSnapshot ? snapshotWorkers(effectiveSnapshot) : []),
+    [effectiveSnapshot]
   );
   const allWorkers = useMemo(
     () => filterWorkers(snapshotWorkerRows, filters),
@@ -769,7 +926,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
   };
 
   useEffect(() => {
-    if (!snapshot && !useRankingTotal) return;
+    if (!effectiveSnapshot && !useRankingTotal) return;
     const playerIds = new Set();
     const companyIds = new Set();
     visibleRows.forEach((row) => {
@@ -786,10 +943,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       }
     });
     ensureNamesFor([...playerIds], [...companyIds]);
-  }, [snapshot, board.id, selectedKey, visibleRows, useRankingTotal]);
+  }, [effectiveSnapshot, board.id, selectedKey, visibleRows, useRankingTotal]);
 
-  const playerName = (id) => names[`p:${id}`] || '…';
-  const playerAvatar = (id) => names[`pa:${id}`] || '';
+  const playerName = (id) => names[`p:${id}`] || (id === currentUserId ? currentUser?.username : '') || '…';
+  const playerAvatar = (id) => names[`pa:${id}`] || (id === currentUserId ? currentUser?.avatarUrl : '') || '';
   const companyName = (id) => names[`c:${id}`] || '…';
   const previousRank = (id) => previousRanks?.[historyType]?.[historyMetric]?.[id] || null;
 
@@ -917,7 +1074,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
               type="button"
               onClick={openLocalCountryMenu}
               className={`flex items-center gap-2 pl-2.5 pr-2 py-1.5 rounded-lg border bg-white text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-200 transition ${countryMenuOpen ? 'border-slate-300 ring-2 ring-amber-200' : 'border-slate-200'}`}
-              title={globalMode ? 'Switch to local country search' : 'Choose one or more countries'}
+              title={globalMode ? 'Switch to single country search' : 'Select a country'}
               aria-expanded={countryMenuOpen}
             >
               <span className="flex items-center gap-0.5">
@@ -940,8 +1097,40 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                 setCountrySearch={setCountrySearch}
                 filteredCountryOptions={filteredCountryOptions}
                 localSelectedIds={localSelectedIds}
+                toggleCountry={selectSingleCountry}
+                getCountryFlag={getCountryFlag}
+                multiSelect={false}
+              />
+            )}
+          </div>
+
+          <div className="relative" ref={addCountryMenuRef}>
+            <button
+              type="button"
+              onClick={openAddCountryMenu}
+              className={`flex items-center gap-1.5 pl-2.5 pr-2 py-1.5 rounded-lg border text-xs font-semibold transition ${addCountryMenuOpen ? 'border-slate-300 ring-2 ring-amber-200 bg-white text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}
+              title="Add or remove countries in this search"
+              aria-expanded={addCountryMenuOpen}
+            >
+              <Plus className="w-3.5 h-3.5 text-slate-500" />
+              <span>Add country</span>
+              {localCountries.length > 1 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-[10px] font-mono text-amber-800">
+                  {localCountries.length}
+                </span>
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${addCountryMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {addCountryMenuOpen && (
+              <CountryMenu
+                countrySearch={countrySearch}
+                setCountrySearch={setCountrySearch}
+                filteredCountryOptions={filteredCountryOptions}
+                localSelectedIds={localSelectedIds}
                 toggleCountry={toggleCountry}
                 getCountryFlag={getCountryFlag}
+                multiSelect={true}
               />
             )}
           </div>
@@ -1022,6 +1211,38 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            disabled={!currentUserId}
+            onClick={() => setDropPlayer((prev) => !prev)}
+            aria-pressed={dropPlayer}
+            title={
+              !currentUserId
+                ? 'Sync your player profile to rank yourself in another country'
+                : playerAlreadyInSelection
+                  ? 'You are already included in the selected country'
+                  : dropPlayer
+                    ? 'Remove yourself from this country search'
+                    : 'Rank yourself in the selected country without adding your home country'
+            }
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition ${
+              !currentUserId
+                ? 'bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed'
+                : dropPlayer
+                  ? 'bg-amber-500 text-white border-amber-500 shadow-xs hover:bg-amber-600'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            {droppedPlayerData.loading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : dropPlayer ? (
+              <UserCheck className="w-3.5 h-3.5" />
+            ) : (
+              <UserPlus className="w-3.5 h-3.5 text-slate-500" />
+            )}
+            <span>Drop player in search</span>
+          </button>
 
 
           <span className="text-[10px] text-slate-500 font-mono hidden md:inline">
@@ -1249,7 +1470,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
       )}
 
       {/* Leaderboard */}
-      <div className="flex-1 min-h-0 overflow-auto px-3 sm:px-5 pb-24">
+      <div ref={pageScrollRef} className="flex-1 min-h-0 overflow-auto px-3 sm:px-5 pb-24">
         {!snapshot && !error && (
           <div className="flex items-center justify-center p-14 text-slate-500 text-sm gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -1309,7 +1530,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
 
         {rows.length > 0 && (
           <div className="mt-1 bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs flex flex-col">
-            <div className="overflow-auto max-h-[calc(100vh-230px)] min-h-[260px]">
+            <div ref={tableScrollRef} className="overflow-auto max-h-[calc(100vh-230px)] min-h-[260px]">
               {board.type === 'netWorth' && (
                 <table className="ranks-table w-full text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wide">
@@ -1346,8 +1567,9 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                       const highlight = scanMoved
                         ? (prevRank > row.rank ? 'bg-emerald-50' : 'bg-rose-50')
                         : (filterMoved ? (row.totalRank > row.rank ? 'bg-emerald-50' : 'bg-rose-50') : '');
+                      const isDroppedRow = isPlayerDroppedIn && row.id === currentUserId;
                       return (
-                      <tr key={row.id} className={`border-t border-slate-100 ${highlight || 'bg-white hover:bg-slate-50'}`}>
+                      <tr key={row.id} className={`border-t border-slate-100 ${isDroppedRow ? 'bg-amber-50/90 ring-1 ring-inset ring-amber-200' : (highlight || 'bg-white hover:bg-slate-50')}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -1371,7 +1593,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                           >
                             <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate max-w-[200px] group-hover:text-amber-700 group-hover:underline underline-offset-2">
+                              <div className={`font-bold truncate max-w-[200px] group-hover:text-amber-700 group-hover:underline underline-offset-2 ${isDroppedRow ? 'text-amber-700' : 'text-slate-900'}`}>
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
@@ -1414,8 +1636,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
+                    {visibleRows.map((row) => {
+                      const isDroppedRow = isPlayerDroppedIn && row.id === currentUserId;
+                      return (
+                      <tr key={row.id} className={`border-t border-slate-100 ${isDroppedRow ? 'bg-amber-50/90 ring-1 ring-inset ring-amber-200' : (rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50')}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -1431,7 +1655,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                           >
                             <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate max-w-[170px] group-hover:text-amber-700 group-hover:underline underline-offset-2">
+                              <div className={`font-bold truncate max-w-[170px] group-hover:text-amber-700 group-hover:underline underline-offset-2 ${isDroppedRow ? 'text-amber-700' : 'text-slate-900'}`}>
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
@@ -1470,7 +1694,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                           })()}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               )}
@@ -1509,8 +1734,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
+                    {visibleRows.map((row) => {
+                      const isDroppedRow = isPlayerDroppedIn && row.id === currentUserId;
+                      return (
+                      <tr key={row.id} className={`border-t border-slate-100 ${isDroppedRow ? 'bg-amber-50/90 ring-1 ring-inset ring-amber-200' : (rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50')}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -1571,7 +1798,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                           {money(row.dailyProfit)}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               )}
@@ -1593,8 +1821,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
+                    {visibleRows.map((row) => {
+                      const isDroppedRow = isPlayerDroppedIn && row.id === currentUserId;
+                      return (
+                      <tr key={row.id} className={`border-t border-slate-100 ${isDroppedRow ? 'bg-amber-50/90 ring-1 ring-inset ring-amber-200' : (rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50')}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -1634,7 +1864,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                         <td className={`px-3 py-2 text-right font-mono ${moneyTone(row.dailyProfit * 7)}`}>{money(row.dailyProfit * 7)}</td>
                         <td className={`px-3 py-2 text-right font-mono ${moneyTone(row.dailyProfit * 30)}`}>{money(row.dailyProfit * 30)}</td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               )}
@@ -1651,8 +1882,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
+                    {visibleRows.map((row) => {
+                      const isDroppedRow = isPlayerDroppedIn && row.id === currentUserId;
+                      return (
+                      <tr key={row.id} className={`border-t border-slate-100 ${isDroppedRow ? 'bg-amber-50/90 ring-1 ring-inset ring-amber-200' : (rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50')}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -1668,7 +1901,7 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                           >
                             <Avatar src={playerAvatar(row.id)} name={playerName(row.id)} />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate max-w-[170px] group-hover:text-amber-700 group-hover:underline underline-offset-2">
+                              <div className={`font-bold truncate max-w-[170px] group-hover:text-amber-700 group-hover:underline underline-offset-2 ${isDroppedRow ? 'text-amber-700' : 'text-slate-900'}`}>
                                 {playerName(row.id)}
                               </div>
                               <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
@@ -1682,7 +1915,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                           {money(row[board.metric])}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               )}
@@ -1703,8 +1937,10 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map((row) => (
-                      <tr key={row.id} className={`border-t border-slate-100 ${rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50'}`}>
+                    {visibleRows.map((row) => {
+                      const isDroppedRow = isPlayerDroppedIn && row.id === currentUserId;
+                      return (
+                      <tr key={row.id} className={`border-t border-slate-100 ${isDroppedRow ? 'bg-amber-50/90 ring-1 ring-inset ring-amber-200' : (rowTone(previousRank(row.id), row.rank) || 'bg-white hover:bg-slate-50')}`}>
                         <td className="px-3 py-2">
                           <div className="flex flex-col items-start gap-0.5">
                             <RankBadge rank={row.rank} />
@@ -1741,7 +1977,8 @@ export default function RankPage({ currentUser, onOpenCompany, onOpenPlayer }) {
                           {money(row.dailyProfit)}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               )}

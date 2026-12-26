@@ -208,10 +208,12 @@ a[href*="tradingview.com"],
   /* First column: fixed width so the second sticky column starts at a known offset. */
   table.companies-table thead tr th:first-child,
   table.companies-table tbody tr td:first-child,
+  table.companies-table tfoot tr td:first-child,
   table.ranks-table thead tr th:first-child,
   table.ranks-table tbody tr td:first-child,
   table.workers-table thead tr th:first-child,
-  table.workers-table tbody tr td:first-child {
+  table.workers-table tbody tr td:first-child,
+  table.workers-table tfoot tr td:first-child {
     position: sticky;
     left: 0;
     z-index: 41;
@@ -222,8 +224,10 @@ a[href*="tradingview.com"],
     opacity: 1;
   }
   table.companies-table tbody tr td:first-child,
+  table.companies-table tfoot tr td:first-child,
   table.ranks-table tbody tr td:first-child,
-  table.workers-table tbody tr td:first-child {
+  table.workers-table tbody tr td:first-child,
+  table.workers-table tfoot tr td:first-child {
     background-color: #ffffff;
     z-index: 40;
     opacity: 1;
@@ -232,10 +236,12 @@ a[href*="tradingview.com"],
   /* Second column: starts right after the first one, with a gap before scrolling columns. */
   table.companies-table thead tr th:nth-child(2),
   table.companies-table tbody tr td:nth-child(2),
+  table.companies-table tfoot tr td:nth-child(2),
   table.ranks-table thead tr th:nth-child(2),
   table.ranks-table tbody tr td:nth-child(2),
   table.workers-table thead tr th:nth-child(2),
-  table.workers-table tbody tr td:nth-child(2) {
+  table.workers-table tbody tr td:nth-child(2),
+  table.workers-table tfoot tr td:nth-child(2) {
     position: sticky;
     left: 5rem;
     z-index: 40;
@@ -245,8 +251,10 @@ a[href*="tradingview.com"],
     border-right: 2px solid #e2e8f0;
   }
   table.companies-table tbody tr td:nth-child(2),
+  table.companies-table tfoot tr td:nth-child(2),
   table.ranks-table tbody tr td:nth-child(2),
-  table.workers-table tbody tr td:nth-child(2) {
+  table.workers-table tbody tr td:nth-child(2),
+  table.workers-table tfoot tr td:nth-child(2) {
     background-color: #ffffff;
     z-index: 39;
     opacity: 1;
@@ -278,7 +286,9 @@ a[href*="tradingview.com"],
   table.workers-table thead tr th:first-child,
   table.workers-table thead tr th:nth-child(2),
   table.workers-table tbody tr td:first-child,
-  table.workers-table tbody tr td:nth-child(2) {
+  table.workers-table tbody tr td:nth-child(2),
+  table.workers-table tfoot tr td:first-child,
+  table.workers-table tfoot tr td:nth-child(2) {
     background-color: #eef2f6;
   }
   table.workers-table tbody tr:hover td:first-child,
@@ -289,13 +299,15 @@ a[href*="tradingview.com"],
   /* Companies listing: a slim rank column and a capped name column keep the
      frozen block small, so the next one or two columns still read in full. */
   table.companies-table thead tr th:first-child,
-  table.companies-table tbody tr td:first-child {
+  table.companies-table tbody tr td:first-child,
+  table.companies-table tfoot tr td:first-child {
     width: 3.5rem;
     min-width: 3.5rem;
     max-width: 3.5rem;
   }
   table.companies-table thead tr th:nth-child(2),
-  table.companies-table tbody tr td:nth-child(2) {
+  table.companies-table tbody tr td:nth-child(2),
+  table.companies-table tfoot tr td:nth-child(2) {
     left: 3.5rem;
     width: 13.5rem;
     min-width: 13.5rem;
@@ -306,6 +318,7 @@ a[href*="tradingview.com"],
      still get most of the width on tablets and small laptops. */
   table.workers-table thead tr th:nth-child(2),
   table.workers-table tbody tr td:nth-child(2),
+  table.workers-table tfoot tr td:nth-child(2),
   table.ranks-table thead tr th:nth-child(2),
   table.ranks-table tbody tr td:nth-child(2) {
     width: 12rem;
@@ -335,7 +348,7 @@ a[href*="tradingview.com"],
     background-clip: padding-box;
   }
   table.companies-table thead tr th:nth-child(2) {
-    z-index: 41;
+    z-index: 51;
     background-color: #f8fafc;
   }
   table.companies-table tbody tr:hover td:nth-child(2) {
@@ -345,7 +358,8 @@ a[href*="tradingview.com"],
     background-color: #161c2a !important;
     border-right-color: #252e42 !important;
   }
-  .dark table.companies-table tbody tr td:nth-child(2) {
+  .dark table.companies-table tbody tr td:nth-child(2),
+  .dark table.companies-table tfoot tr td:nth-child(2) {
     background-color: #101520 !important;
     border-right-color: #252e42 !important;
   }
@@ -360,6 +374,7 @@ a[href*="tradingview.com"],
 @media (max-width: 767px) {
   table.workers-table thead tr th:nth-child(2),
   table.workers-table tbody tr td:nth-child(2),
+  table.workers-table tfoot tr td:nth-child(2),
   table.ranks-table thead tr th:nth-child(2),
   table.ranks-table tbody tr td:nth-child(2) {
     position: sticky;
@@ -376,10 +391,11 @@ a[href*="tradingview.com"],
   }
   table.workers-table thead tr th:nth-child(2),
   table.ranks-table thead tr th:nth-child(2) {
-    z-index: 41;
+    z-index: 51;
     background-color: #f8fafc;
   }
-  table.workers-table tbody tr td:nth-child(2) {
+  table.workers-table tbody tr td:nth-child(2),
+  table.workers-table tfoot tr td:nth-child(2) {
     background-color: #eef2f6;
   }
   table.workers-table tbody tr:hover td:nth-child(2) {
@@ -394,7 +410,8 @@ a[href*="tradingview.com"],
     background-color: #161c2a !important;
     border-right-color: #252e42 !important;
   }
-  .dark table.workers-table tbody tr td:nth-child(2) {
+  .dark table.workers-table tbody tr td:nth-child(2),
+  .dark table.workers-table tfoot tr td:nth-child(2) {
     background-color: #101520 !important;
     border-right-color: #252e42 !important;
   }
@@ -403,22 +420,33 @@ a[href*="tradingview.com"],
   }
 }
 
-/* Ranks tables: sticky column headers stay pinned at the top while scrolling rows vertically */
-table.ranks-table thead th {
+/* Ranks, companies, and workers tables: sticky column headers stay pinned at the top while scrolling rows vertically */
+table.ranks-table thead th,
+table.companies-table thead th,
+table.workers-table thead th {
   position: sticky;
   top: 0;
   z-index: 45;
   background-color: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
 }
+table.companies-table thead th {
+  background-color: #f1f5f9;
+}
 table.ranks-table thead th.bg-slate-100 {
   background-color: #f1f5f9;
 }
 @media (min-width: 768px) {
-  table.ranks-table thead th:first-child { z-index: 52; }
-  table.ranks-table thead th:nth-child(2) { z-index: 51; }
+  table.ranks-table thead tr th:first-child,
+  table.companies-table thead tr th:first-child,
+  table.workers-table thead tr th:first-child { z-index: 52; }
+  table.ranks-table thead tr th:nth-child(2),
+  table.companies-table thead tr th:nth-child(2),
+  table.workers-table thead tr th:nth-child(2) { z-index: 51; }
 }
-.dark table.ranks-table thead th {
+.dark table.ranks-table thead th,
+.dark table.companies-table thead th,
+.dark table.workers-table thead th {
   background-color: #161c2a !important;
   border-bottom-color: #252e42 !important;
 }
@@ -823,10 +851,14 @@ table.compare-table thead tr th:first-child {
 }
 .dark table.companies-table tbody tr td:first-child,
 .dark table.companies-table tbody tr td:nth-child(2),
+.dark table.companies-table tfoot tr td:first-child,
+.dark table.companies-table tfoot tr td:nth-child(2),
 .dark table.ranks-table tbody tr td:first-child,
 .dark table.ranks-table tbody tr td:nth-child(2),
 .dark table.workers-table tbody tr td:first-child,
-.dark table.workers-table tbody tr td:nth-child(2) {
+.dark table.workers-table tbody tr td:nth-child(2),
+.dark table.workers-table tfoot tr td:first-child,
+.dark table.workers-table tfoot tr td:nth-child(2) {
   background-color: #101520 !important;
   border-right-color: #252e42 !important;
 }
@@ -889,7 +921,9 @@ table.compare-table thead tr th:first-child {
 .dark table.workers-table thead tr th:first-child,
 .dark table.workers-table thead tr th:nth-child(2),
 .dark table.workers-table tbody tr td:first-child,
-.dark table.workers-table tbody tr td:nth-child(2) {
+.dark table.workers-table tbody tr td:nth-child(2),
+.dark table.workers-table tfoot tr td:first-child,
+.dark table.workers-table tfoot tr td:nth-child(2) {
   background-color: #181e2c !important;
 }
 .dark table.workers-table tbody tr:hover td:first-child,

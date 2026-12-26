@@ -99,7 +99,15 @@ export default function StockExchangeListing({
   managementLevel = 0,
   maxHiringSlots = 4
 }) {
-  const [activeBreakdownMetric, setActiveBreakdownMetric] = useState(null); // 'valuation' | 'revenue' | 'rawCosts' | 'salaries' | 'profit' | 'production' | 'pp' | 'staff' | null
+  const [activeBreakdownMetric, setActiveBreakdownMetric] = useState(null);
+  const tableScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
+      tableScrollRef.current.scrollLeft = 0;
+    }
+  }, []); // 'valuation' | 'revenue' | 'rawCosts' | 'salaries' | 'profit' | 'production' | 'pp' | 'staff' | null
   // Column sort: first click descends, second click ascends, third click clears.
   // A new column always starts again at descending.
   const [sort, setSort] = useState({ key: null, dir: null });
@@ -770,7 +778,7 @@ export default function StockExchangeListing({
       </div>
 
       {/* 5. STOCK EXCHANGE LISTING BOARD (DATA TABLE WITH PP & PRICE RATIOS) */}
-      <div className="bg-white overflow-hidden border border-slate-200/80 rounded-2xl shadow-xs">
+      <div className="bg-transparent overflow-hidden border-t border-x border-b-0 border-slate-200/80 rounded-t-2xl">
         
         {/* Table Controls & Mobile Scroll Hint Bar */}
         <div className="px-3 sm:px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
@@ -795,7 +803,7 @@ export default function StockExchangeListing({
           </div>
         </div>
 
-        <div className="overflow-x-auto relative">
+        <div ref={tableScrollRef} className="overflow-auto max-h-[calc(100vh-230px)] relative">
           <table className="companies-table w-full text-left text-xs min-w-[1100px]">
             <thead>
               <tr className="bg-slate-100/90 text-slate-700 uppercase font-mono font-bold tracking-wider text-[11px]">
@@ -858,7 +866,7 @@ export default function StockExchangeListing({
                     <tr 
                       key={c.id || idx}
                       onClick={() => onSelectCompany(c.id)}
-                      className={`transition cursor-pointer group ${getCompanyRowGradient(c)}`}
+                      className={`transition cursor-pointer group ${getCompanyRowGradient(c)} last:border-b-0`}
                     >
                       {/* Rank Index */}
                       <td className="py-3.5 px-3 text-center text-slate-500 font-bold group-hover:text-slate-900">
@@ -1049,6 +1057,112 @@ export default function StockExchangeListing({
                 })
               )}
             </tbody>
+            {sortedCompanies.length > 0 && (() => {
+              const concretePrice = prices.concrete || 1.703;
+              const steelPrice = prices.steel || 1.725;
+              let totalDailyPp = 0;
+              let totalRevenue = 0;
+              let totalSalaries = 0;
+              let totalProfit = 0;
+              let totalStoredPp = 0;
+              let totalWorkers = 0;
+              let totalManagers = 0;
+              let totalConcrete = 0;
+              let totalSteel = 0;
+              let totalYieldWorth = 0;
+              let totalWorthSum = 0;
+              let totalShare = 0;
+
+              for (const c of sortedCompanies) {
+                const disabled = isCompanyDisabled(c);
+                if (!disabled) {
+                  totalDailyPp += c.companyProducedDailyPp || 0;
+                  totalRevenue += c.grossRevenue ?? 0;
+                  totalSalaries += c.dailyLaborExpense || 0;
+                  totalProfit += c.baseNetProfit !== undefined ? c.baseNetProfit : (c.dailyNetProfit || 0);
+                }
+                totalStoredPp += c.currentStoredPp || 0;
+                totalWorkers += c.workers?.length || 0;
+                totalManagers += c.hasManager ? 1 : 0;
+                totalConcrete += c.concreteInvested || 200;
+                const engineSteel = c.engineTier?.steel || 0;
+                const storageSteel = c.storageTier?.steel || 0;
+                totalSteel += c.steelInvested !== undefined ? c.steelInvested : (engineSteel + storageSteel);
+                const baseWorth = c.estimatedValue || c.totalCalculatedWorth || 0;
+                const yieldWorth = c.uncollectedValueCoins || 0;
+                const totalWorth = baseWorth + yieldWorth;
+                totalYieldWorth += yieldWorth;
+                totalWorthSum += totalWorth;
+                totalShare += liveFacilitiesVal > 0 ? (totalWorth / liveFacilitiesVal) * 100 : 0;
+              }
+
+              const totalMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : null;
+              const totalConcreteVal = totalConcrete * concretePrice;
+              const totalSteelVal = totalSteel * steelPrice;
+
+              return (
+                <tfoot className="font-mono bg-slate-100/80 border-t-2 border-slate-200 text-slate-900">
+                  <tr>
+                    <td className="py-3 px-3 text-center text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500">
+                      Total
+                    </td>
+                    <td className="py-3 px-2 md:px-3 text-xs font-sans font-bold text-slate-700">
+                      {sortedCompanies.length} {sortedCompanies.length === 1 ? 'company' : 'companies'}
+                    </td>
+                    <td className="py-3 px-3 text-slate-400">—</td>
+                    <td className="py-3 px-3 text-center text-slate-400">—</td>
+                    <td className="py-3 px-3 text-right whitespace-nowrap font-bold text-slate-900">
+                      {totalDailyPp.toFixed(1)}
+                    </td>
+                    <td className="py-3 px-3 text-right text-slate-400">—</td>
+                    <td className={`py-3 px-3 text-right whitespace-nowrap font-bold ${totalRevenue > 0 ? 'text-emerald-600' : totalRevenue < 0 ? 'text-red-600' : 'text-blue-600'}`}>
+                      {totalRevenue > 0 ? '+' : ''}{totalRevenue.toFixed(2)}
+                    </td>
+                    <td className={`py-3 px-3 text-right whitespace-nowrap font-bold ${totalSalaries > 0 ? 'text-red-500' : 'text-blue-500'}`}>
+                      {totalSalaries > 0 ? `-${totalSalaries.toFixed(2)}` : '0.00'}
+                    </td>
+                    <td className={`py-3 px-3 text-right whitespace-nowrap font-bold ${totalProfit > 0 ? 'text-emerald-500' : totalProfit < 0 ? 'text-red-500' : 'text-blue-500'}`}>
+                      {totalProfit >= 0 ? '+' : ''}{totalProfit.toFixed(2)}
+                    </td>
+                    <td className={`py-3 px-3 text-right whitespace-nowrap font-bold ${(totalMargin ?? 0) > 0 ? 'text-emerald-600' : (totalMargin ?? 0) < 0 ? 'text-red-500' : 'text-slate-500'}`}>
+                      {totalMargin !== null ? `${totalMargin.toFixed(1)}%` : '—'}
+                    </td>
+                    <td className="py-3 px-3 text-center whitespace-nowrap text-[11px] font-bold text-slate-700">
+                      {totalStoredPp.toFixed(0)} PP
+                    </td>
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center justify-center gap-2.5 font-mono font-bold text-xs">
+                        <span className="inline-flex items-center gap-1 text-slate-700" title={`${totalWorkers} Workers`}>
+                          <Users className="w-3.5 h-3.5 text-slate-500" />
+                          <span>{totalWorkers}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-slate-900" title={`${totalManagers} Managers`}>
+                          <User className="w-3.5 h-3.5 text-slate-900" />
+                          <span>{totalManagers}</span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-3 text-right whitespace-nowrap text-slate-700 font-bold">
+                      {totalConcrete.toLocaleString()}
+                      <span className="ml-1 text-emerald-600 text-[11px] font-semibold">({totalConcreteVal.toFixed(0)} BTC)</span>
+                    </td>
+                    <td className="py-3 px-3 text-right whitespace-nowrap text-slate-700 font-bold">
+                      {totalSteel.toLocaleString()}
+                      <span className="ml-1 text-emerald-600 text-[11px] font-semibold">({totalSteelVal.toFixed(0)} BTC)</span>
+                    </td>
+                    <td className={`py-3 px-3 text-right whitespace-nowrap font-bold ${totalYieldWorth > 0 ? 'text-emerald-600' : 'text-slate-500'}`}>
+                      {totalYieldWorth.toFixed(1)} BTC
+                    </td>
+                    <td className="py-3 px-3 text-right whitespace-nowrap font-black text-emerald-700">
+                      {totalWorthSum.toFixed(1)} BTC
+                    </td>
+                    <td className="py-3 px-3 text-right whitespace-nowrap font-bold text-slate-800">
+                      {totalShare.toFixed(1)}%
+                    </td>
+                  </tr>
+                </tfoot>
+              );
+            })()}
           </table>
         </div>
 

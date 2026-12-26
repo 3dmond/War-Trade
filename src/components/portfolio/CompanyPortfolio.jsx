@@ -621,25 +621,23 @@ export default function CompanyPortfolio({
     });
   }, [viewMode, section, selectedCompanyId]);
 
-  // Always scroll to top of page when opening or switching company details
+  // Always scroll to top of page when switching views, sections, or players
   useEffect(() => {
-    if (viewMode === 'details') {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
 
-      if (topRef.current) {
-        topRef.current.scrollIntoView({ behavior: 'instant', block: 'start' });
-        let parent = topRef.current.parentElement;
-        while (parent) {
-          if (parent.scrollTop > 0) {
-            parent.scrollTop = 0;
-          }
-          parent = parent.parentElement;
+    if (topRef.current) {
+      topRef.current.scrollIntoView({ behavior: 'instant', block: 'start' });
+      let parent = topRef.current.parentElement;
+      while (parent) {
+        if (parent.scrollTop > 0) {
+          parent.scrollTop = 0;
         }
+        parent = parent.parentElement;
       }
     }
-  }, [viewMode, selectedCompanyId]);
+  }, [viewMode, section, selectedCompanyId, dossier?.user?._id]);
 
   // Live 24h market price movements for accurate valuation growth
   const [priceChanges24h, setPriceChanges24h] = useState({});

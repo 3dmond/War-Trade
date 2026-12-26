@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, Zap, Coins, TrendingUp, ArrowDown, ArrowUp, Smile,
   AlertTriangle, Clock, GraduationCap, X, FlaskConical
@@ -294,6 +294,15 @@ function DistributionModal({ group, onClose, onBase }) {
     setSortTouched(false);
   };
 
+  const modalScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (modalScrollRef.current) {
+      modalScrollRef.current.scrollTop = 0;
+      modalScrollRef.current.scrollLeft = 0;
+    }
+  }, []);
+
   return (
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-4"
@@ -319,10 +328,11 @@ function DistributionModal({ group, onClose, onBase }) {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-auto">
+        <div ref={modalScrollRef} className="flex-1 overflow-auto">
           <table className="workers-table w-full text-xs min-w-[1240px]">
             <WorkerHead sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
             <WorkerRows rows={sorted} onBase={onBase} />
+            <WorkerFoot rows={sorted} />
           </table>
         </div>
       </div>
@@ -355,6 +365,51 @@ function WorkerHead({ sortKey, sortDir, onSort }) {
         <th className="text-right px-3 py-2">Base</th>
       </tr>
     </thead>
+  );
+}
+
+// Table footer totals for summable worker columns.
+function WorkerFoot({ rows }) {
+  if (!rows || rows.length === 0) return null;
+  let totalWage = 0;
+  let totalProfit = 0;
+  let totalPp = 0;
+  let totalBasePp = 0;
+  let totalBonusPp = 0;
+  for (const w of rows) {
+    totalWage += Number(w.dailyWage) || 0;
+    totalProfit += Number(w.dailyProfit) || 0;
+    totalPp += Number(w.dailyPp) || 0;
+    totalBasePp += Number(w.basePp) || 0;
+    totalBonusPp += Number(w.bonusPp) || 0;
+  }
+  return (
+    <tfoot className="font-mono bg-slate-50/90 border-t-2 border-slate-200 text-slate-900">
+      <tr>
+        <td className="px-3 py-2 text-[10px] font-sans font-bold uppercase tracking-wide text-slate-500">Total</td>
+        <td className="px-3 py-2 text-[11px] font-sans font-bold text-slate-700">
+          {rows.length} {rows.length === 1 ? 'worker' : 'workers'}
+        </td>
+        <td className="px-3 py-2 text-slate-400">—</td>
+        <td className="px-3 py-2 text-slate-400">—</td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+        <td className={`px-3 py-2 text-right font-bold ${tone(-totalWage)}`}>-{money(totalWage)}</td>
+        <td className={`px-3 py-2 text-right font-bold ${tone(totalProfit)}`}>{money(totalProfit)}</td>
+        <td className="px-3 py-2 text-right font-bold text-slate-900">{pp(totalPp)}</td>
+        <td className="px-3 py-2 text-right font-semibold text-slate-700">{pp(totalBasePp)}</td>
+        <td className={`px-3 py-2 text-right font-bold ${totalBonusPp > 0 ? 'text-blue-600' : totalBonusPp < 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+          {totalBonusPp > 0 ? '+' : ''}{pp(totalBonusPp)}
+        </td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+        <td className="px-3 py-2 text-slate-400">—</td>
+        <td className="px-3 py-2 text-right text-slate-400">—</td>
+      </tr>
+    </tfoot>
   );
 }
 
@@ -498,6 +553,14 @@ export default function WorkersSection({ companies = [] }) {
   const [baseWorker, setBaseWorker] = useState(null);
   const [drill, setDrill] = useState(null);
   const [view, setView] = useState('roster');
+  const tableScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
+      tableScrollRef.current.scrollLeft = 0;
+    }
+  }, [view]);
 
   const rows = useMemo(() => {
     const list = [];
@@ -638,6 +701,15 @@ export default function WorkersSection({ companies = [] }) {
     setSortTouched(false);
   };
 
+  const modalScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (modalScrollRef.current) {
+      modalScrollRef.current.scrollTop = 0;
+      modalScrollRef.current.scrollLeft = 0;
+    }
+  }, []);
+
   return (
     <div className="space-y-3 animate-in fade-in duration-150">
       {/* Roster | Visuals | Lab switch */}
@@ -714,11 +786,12 @@ export default function WorkersSection({ companies = [] }) {
       </div>
 
       {/* Roster */}
-      <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+      <div className="bg-transparent border-t border-x border-b-0 border-slate-200/80 rounded-t-xl overflow-hidden">
+        <div ref={tableScrollRef} className="overflow-auto max-h-[calc(100vh-230px)]">
           <table className="workers-table w-full text-xs min-w-[1240px]">
             <WorkerHead sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
             <WorkerRows rows={visibleRows} />
+            <WorkerFoot rows={visibleRows} />
           </table>
         </div>
 
