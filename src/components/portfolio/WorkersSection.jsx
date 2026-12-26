@@ -106,6 +106,7 @@ const SORT_VALUE = {
   profit: (w) => w.dailyProfit || 0,
   production: (w) => w.dailyPp || 0,
   baseProd: (w) => w.basePp || 0,
+  bonusProd: (w) => w.bonusPp || 0,
   bonus: (w) => w.productionBonus || 0,
   wagePp: (w) => w.wagePerPp || 0,
   happiness: (w) => (typeof w.happiness === 'number' ? w.happiness : -1),
@@ -170,6 +171,9 @@ function WorkerRows({ rows }) {
             </td>
             <td className="px-3 py-1.5 text-right font-bold text-slate-900">{pp(w.dailyPp)}</td>
             <td className="px-3 py-1.5 text-right text-slate-600">{pp(w.basePp)}</td>
+            <td className={`px-3 py-1.5 text-right font-bold ${w.bonusPp > 0 ? 'text-emerald-700' : w.bonusPp < 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+              {w.bonusPp > 0 ? '+' : ''}{pp(w.bonusPp)}
+            </td>
             <td className="px-3 py-1.5 text-right font-bold text-emerald-700">
               +{Math.round(w.productionBonus)}%
             </td>
@@ -340,6 +344,7 @@ function WorkerHead({ sortKey, sortDir, onSort }) {
         <SortHeader label="Profit / day" k="profit" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Production / day" k="production" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Base Prod / day" k="baseProd" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+        <SortHeader label="Bonus Prod / day" k="bonusProd" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="PP bonus" k="bonus" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Wage / PP" k="wagePp" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
         <SortHeader label="Happiness" k="happiness" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
@@ -530,6 +535,7 @@ export default function WorkersSection({ companies = [] }) {
         const basePp = dailyPp > 0 && totalBonus > -90
           ? dailyPp / (1 + totalBonus / 100)
           : (statTotal > 0 ? statTotal * 6 : 0);
+        const bonusPp = dailyPp - basePp;
 
         list.push({
           ...w,
@@ -546,6 +552,7 @@ export default function WorkersSection({ companies = [] }) {
           flagEmoji: w.flagEmoji || getCountryFlag(w.nationalityCode || w.countryCode) || '🌐',
           dailyPp,
           basePp,
+          bonusPp,
           dailyWage,
           dailyValue,
           dailyProfit,
