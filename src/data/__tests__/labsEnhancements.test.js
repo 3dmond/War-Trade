@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { buildLabsAnswers } from '../labsAnswers.js';
-import { planCompanyMoves } from '../companyMoves.js';
 
 const DAY_MS = 86400000;
 
 describe('Lab enhancements', () => {
-  it('flags workers retiring in < 3 days and notes held tools', () => {
+  it('flags workers retiring in < 3 days without suggesting actions', () => {
     const wSoon = {
       rowKey: 'w1',
       name: 'Soon',
@@ -29,8 +28,25 @@ describe('Lab enhancements', () => {
     const retire = buildLabsAnswers([wSoon, wLater], new Map()).answers.find((a) => a.id === 'retire');
     expect(retire.yes).toBe(true);
     expect(retire.details).toHaveLength(1);
-    expect(retire.details[0].action).toContain('Retires in 2d');
-    expect(retire.details[0].action).toContain('Unassign AnvilBreaker +16%');
+    expect(retire.details[0].action).toBe('Retires in 2d');
+  });
+
+  it('shows open slots without suggesting actions', () => {
+    const companyById = new Map([
+      ['c1', { id: 'c1', name: 'Steel Co', maxEmployees: 3 }]
+    ]);
+    const w = {
+      rowKey: 'w1',
+      name: 'Alice',
+      companyId: 'c1',
+      companyName: 'Steel Co',
+      dailyPp: 50,
+      valuePerPp: 0.05
+    };
+
+    const hire = buildLabsAnswers([w], companyById).answers.find((a) => a.id === 'hire');
+    expect(hire.yes).toBe(true);
+    expect(hire.details[0].action).toBe('2 open slots');
   });
 
   it('cross-checks broken tools with Improviser and Handy traits', () => {
@@ -92,34 +108,5 @@ describe('Lab enhancements', () => {
     expect(bad.passiveNotes.length).toBe(1);
     expect(idle.yes).toBe(false);
     expect(idle.passiveNotes.length).toBe(1);
-  });
-
-  it('suggests open-slot company moves with profit and production toggles', () => {
-    const c1 = { id: 'c1', name: 'Grain Co', totalBonusPct: 0, ratePerPp: 0.02, maxEmployees: 2 };
-    const c2 = { id: 'c2', name: 'Steel Co', totalBonusPct: 20, ratePerPp: 0.05, maxEmployees: 2 };
-    const companyById = new Map([['c1', c1], ['c2', c2]]);
-    const w = {
-      rowKey: 'w1',
-      name: 'Mover',
-      companyId: 'c1',
-      companyName: 'Grain Co',
-      dailyPp: 100, // basePp = 100
-      productionBonus: 0,
-      valuePerPp: 0.02,
-      dailyProfit: 1.0 // 2.0 - 1.0 wage
-    };
-
-    const profitPlan = planCompanyMoves([w], companyById, 'profit');
-    expect(profitPlan.changed).toBe(true);
-    expect(profitPlan.actions[0].action).toBe('Move to Steel Co');
-    expect(profitPlan.actions[0].metric.current).toBeCloseTo(1.0, 2);
-    expect(profitPlan.actions[0].metric.next).toBeCloseTo(5.0, 2); // 120 * 0.05 - 1.0
-    expect(profitPlan.actions[0].metric.delta).toBeCloseTo(4.0, 2);
-
-    const prodPlan = planCompanyMoves([w], companyById, 'production');
-    expect(prodPlan.changed).toBe(true);
-    expect(prodPlan.actions[0].metric.current).toBeCloseTo(100, 1);
-    expect(prodPlan.actions[0].metric.next).toBeCloseTo(120, 1);
-    expect(prodPlan.actions[0].metric.delta).toBeCloseTo(20, 1);
   });
 });

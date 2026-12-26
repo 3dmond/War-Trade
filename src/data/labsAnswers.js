@@ -4,7 +4,6 @@
 import { evaluateWorker } from './traitRules.js';
 import { getTraitInfo } from './employeeTraits.js';
 import { planToolAllocations } from './toolAllocation.js';
-import { planCompanyMoves } from './companyMoves.js';
 
 // Traits that cost output or happiness when a bad coworker is present.
 const BAD_PAIR = new Set([
@@ -146,9 +145,6 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
         const cd = Math.max(0, Math.ceil(contractDays));
         parts.push(cd === 0 ? 'Contract expires today' : `Contract expires in ${cd}d`);
       }
-      if (w.toolBonus > 0) {
-        parts.push(`Unassign AnvilBreaker +${w.toolBonus}%`);
-      }
       expiring.push({ w, minDays, action: parts.join(' · ') });
     });
     expiring.sort((a, b) => a.minDays - b.minDays);
@@ -264,51 +260,21 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
 
   // ---------- 6. Should anyone move company? ----------
   {
-    const traitMoves = [];
+    const moves = [];
     active.forEach(({ w, items }) => {
       items.forEach((item) => {
         if (!item.step || !item.big || GOOD_PAIR.has(item.code)) return;
-        traitMoves.push({ w, item });
+        moves.push({ w, item });
       });
     });
-    traitMoves.sort((a, b) => ((b.item.impact?.pp || 0) - (a.item.impact?.pp || 0)));
-    const traitDetails = traitMoves.map(({ w, item }) => makeDetail(w, { action: item.step }));
-
-    const profitMoves = planCompanyMoves(rows, companyById, 'profit');
-    const prodMoves = planCompanyMoves(rows, companyById, 'production');
-
-    const buildMoveView = (plan, label, unit, mode) => {
-      const merged = [...traitDetails];
-      const seenKeys = new Set(traitDetails.map((d) => d.rowKey));
-      plan.actions.forEach((a) => {
-        if (!seenKeys.has(a.rowKey)) merged.push(a);
-      });
-      const currentSum = plan.actions.reduce((s, a) => s + (a.metric?.current || 0), 0);
-      const nextSum = plan.actions.reduce((s, a) => s + (a.metric?.next || 0), 0);
-      return {
-        yes: merged.length > 0,
-        details: merged,
-        summary: plan.changed
-          ? { mode, current: currentSum, next: nextSum, delta: plan.totalGain }
-          : null,
-        note: plan.changed
-          ? `Open-slot moves & company swaps · +${plan.totalGain.toFixed(2)}${unit} ${label}`
-          : null,
-        empty: `No worker gains more in another company (${label}).`
-      };
-    };
-
-    const profitView = buildMoveView(profitMoves, 'max profit', '/d', 'profit');
-    const productionView = buildMoveView(prodMoves, 'max production', ' PP/d', 'production');
-
+    moves.sort((a, b) => ((b.item.impact?.pp || 0) - (a.item.impact?.pp || 0)));
+    const details = moves.map(({ w, item }) => makeDetail(w, { action: item.step }));
     answers.push({
       id: 'move',
       question: 'Should anyone move company?',
-      ...profitView,
-      modes: {
-        profit: profitView,
-        production: productionView
-      }
+      yes: details.length > 0,
+      details,
+      empty: 'No worker gains more in another company.'
     });
   }
 
@@ -458,7 +424,7 @@ export function buildLabsAnswers(rows = [], companyById = new Map()) {
         rowKey: `slot-${id}`,
         name: c.name || 'Company',
         company: '',
-        action: `${plural(open, 'open slot', 'open slots')}: hire ${plural(open, 'more worker', 'more workers')}`
+        action: `${plural(open, 'open slot', 'open slots')}`
       });
     });
     answers.push({
